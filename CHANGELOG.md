@@ -1,5 +1,16 @@
 # SK Thunder Changelog
 
+## v1.2 — P1 UI shell (dummy data)
+- Dono binding images wala layout/panes/colors/spacing/columns/labels, redesign nahi.
+- Sidebar grouped Analysis/Build/Verify/Keep, Settings neeche alag.
+- Ek accent, ek primary button per pane, baqi secondary.
+- Har pane header me ? drawer, asli Urdu text.
+- Status bar: autosave, checkpoint, undo depth, scope line.
+- Risk rang score se (0-30 green, 31-60 amber, 61+ red), breakdown jod total ke barabar.
+- Sections table raw/virtual alag columns, har row entropy bar.
+- Section row click Disasm offset par, string row copy + send-to-AOB.
+- Empty state PE file kholo panel, dummy data uske baad. Koi parsing nahi.
+
 ## Repo saaf
 - Root `build.sh` hataya, Windows-only `scripts/build.ps1` hi build hai.
 - `src/` hataya: asli entry `cmd/skthunder` hai, user code ab `custom/` aur `packs/` me.

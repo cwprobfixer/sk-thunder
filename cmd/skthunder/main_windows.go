@@ -1,9 +1,10 @@
 //go:build windows
 
-// SK Thunder by Sajid Khan v1.1 — apni binaries/projects ka workbench.
+// SK Thunder by Sajid Khan v1.2 — P1 UI shell, hardcoded dummy data.
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
-// Scope: sirf apni app parhna, build, test, report. Koi hook/patch/inject nahi.
-// Halki native Windows app, light laptop par load kam, zero cost, offline.
+// Scope: sirf apni app. Is phase me koi parsing nahi, koi hook/patch/inject nahi.
+// Layout dono binding images jaisa: grouped sidebar, center Inspector,
+// right Risk/Compiler/TLS, neeche status bar. Redesign nahi.
 package main
 
 import (
@@ -12,7 +13,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -20,7 +20,6 @@ import (
 	"skthunder/internal/thunder"
 )
 
-// version build time par -ldflags "-X main.version=<sha>" se stamp hota hai.
 var version = "dev"
 
 func init() { runtime.LockOSThread() }
@@ -29,7 +28,6 @@ var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
-	shell32  = syscall.NewLazyDLL("shell32.dll")
 
 	procRegisterClassExW = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
@@ -53,7 +51,8 @@ var (
 	procSetTextColor     = gdi32.NewProc("SetTextColor")
 	procSetBkColor       = gdi32.NewProc("SetBkColor")
 	procSetBkMode        = gdi32.NewProc("SetBkMode")
-	procShellExecuteW    = shell32.NewProc("ShellExecuteW")
+	procFillRect         = user32.NewProc("FillRect")
+	procDrawTextW        = user32.NewProc("DrawTextW")
 	procSetFocus         = user32.NewProc("SetFocus")
 	procGetKeyState      = user32.NewProc("GetKeyState")
 	procOpenClipboard    = user32.NewProc("OpenClipboard")
@@ -64,6 +63,7 @@ var (
 	procGlobalLock       = kernel32.NewProc("GlobalLock")
 	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
 	procRtlMoveMemory    = kernel32.NewProc("RtlMoveMemory")
+	procInvalidateRect   = user32.NewProc("InvalidateRect")
 )
 
 const (
@@ -76,23 +76,20 @@ const (
 	esAutoHScroll      = 0x0080
 	esMultiline        = 0x0004
 	esReadOnly         = 0x0800
-	esPassword         = 0x0020
-	bsPushButton       = 0x0000
-	bsAutoCheckbox     = 0x0003
-	cbsDropdownList    = 0x0003
+	bsOwnerDraw        = 0x000B
 	wmDestroy          = 0x0002
 	wmCommand          = 0x0111
 	wmTimer            = 0x0113
+	wmDrawItem         = 0x002B
 	wmCtlColorStatic   = 0x0138
 	wmCtlColorEdit     = 0x0133
-	wmCtlColorBtn      = 0x0135
 	wmSetFont          = 0x0030
-	cbAddString        = 0x0143
-	cbSetCurSel        = 0x014E
-	cbGetCurSel        = 0x0147
-	bmGetCheck         = 0x00F0
-	emSetSel           = 0x00B1
-	emScrollCaret      = 0x00B7
+	dtCenter           = 0x0001
+	dtVCenter          = 0x0004
+	dtSingleLine       = 0x0020
+	dtLeft             = 0x0000
+	swHide             = 0
+	swShow             = 5
 )
 
 func utf16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
@@ -120,28 +117,48 @@ type msg struct {
 	ptX     int32
 	ptY     int32
 }
+type rect struct{ left, top, right, bottom int32 }
+type drawItem struct {
+	ctlType, ctlID, itemID, itemAction, itemState uint32
+	hwndItem, hDC                                 uintptr
+	rcItem                                        rect
+	itemData                                      uintptr
+}
 
 func rgb(r, g, b byte) uintptr { return uintptr(r) | uintptr(g)<<8 | uintptr(b)<<16 }
 
+// Ek hi accent rang (teal), baqi dark panel rang binding image walay.
 var (
-	colBg     = rgb(9, 18, 32)
-	colPanel  = rgb(16, 34, 54)
-	colEdit   = rgb(22, 44, 66)
-	colText   = rgb(238, 248, 252)
-	colSub    = rgb(165, 210, 224)
-	brushBg   uintptr
-	brushEdit uintptr
-	fontMain  uintptr
-	fontTitle uintptr
-	fontSmall uintptr
+	colBg      = rgb(11, 15, 20)
+	colPanel   = rgb(18, 24, 31)
+	colPanel2  = rgb(24, 33, 43)
+	colEdit    = rgb(16, 22, 29)
+	colText    = rgb(232, 238, 242)
+	colMuted   = rgb(139, 152, 165)
+	colAccent  = rgb(20, 184, 166)
+	colAccentD = rgb(13, 59, 58)
+	colGreen   = rgb(52, 211, 153)
+	colAmber   = rgb(251, 191, 36)
+	colRed     = rgb(248, 113, 113)
+	brushBg    uintptr
+	brushPanel uintptr
+	brushEdit  uintptr
+	brushAcc   uintptr
+	brushAccD  uintptr
+	brushPan2  uintptr
+	fontMain   uintptr
+	fontTitle  uintptr
+	fontSmall  uintptr
+	fontMono   uintptr
+	fontBig    uintptr
 )
 
-func makeFont(size int, bold bool) uintptr {
+func makeFont(size int, bold bool, face string) uintptr {
 	w := 400
 	if bold {
 		w = 700
 	}
-	f, _, _ := procCreateFontW.Call(uintptr(-size), 0, 0, 0, uintptr(w), 0, 0, 0, 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(utf16("Segoe UI"))))
+	f, _, _ := procCreateFontW.Call(uintptr(-size), 0, 0, 0, uintptr(w), 0, 0, 0, 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(utf16(face))))
 	return f
 }
 
@@ -151,7 +168,11 @@ func registerClass(name string) {
 	hInst, _, _ := procGetModuleHandleW.Call(0)
 	if brushBg == 0 {
 		brushBg, _, _ = procCreateSolidBrush.Call(colBg)
+		brushPanel, _, _ = procCreateSolidBrush.Call(colPanel)
+		brushPan2, _, _ = procCreateSolidBrush.Call(colPanel2)
 		brushEdit, _, _ = procCreateSolidBrush.Call(colEdit)
+		brushAcc, _, _ = procCreateSolidBrush.Call(colAccent)
+		brushAccD, _, _ = procCreateSolidBrush.Call(colAccentD)
 	}
 	wc := wndClassEx{cbSize: uint32(unsafe.Sizeof(wndClassEx{})), lpfnWndProc: wndProcCallback, hInstance: hInst, hbrBackground: brushBg, lpszClassName: utf16(name)}
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
@@ -163,6 +184,13 @@ func createWindow(class, title string, style uint32, x, y, w, h int, parent uint
 		uintptr(style), uintptr(x), uintptr(y), uintptr(w), uintptr(h), parent, uintptr(id), hInst, 0)
 	return hw
 }
+
+var (
+	labelColor = map[uintptr]uintptr{}
+	labelBrush = map[uintptr]uintptr{}
+	buttonKind = map[uintptr]string{} // primary / secondary / nav / row
+)
+
 func control(parent uintptr, class, text string, style uint32, x, y, w, h, id int, font uintptr) uintptr {
 	hw := createWindow(class, text, wsChild|wsVisible|style, x, y, w, h, parent, id)
 	if font != 0 && hw != 0 {
@@ -170,26 +198,30 @@ func control(parent uintptr, class, text string, style uint32, x, y, w, h, id in
 	}
 	return hw
 }
-func label(parent uintptr, text string, x, y, w, h int, font uintptr) uintptr {
-	return control(parent, "STATIC", text, 0, x, y, w, h, 0, font)
+func label(parent uintptr, text string, x, y, w, h int, font uintptr, color, brush uintptr) uintptr {
+	hw := control(parent, "STATIC", text, 0, x, y, w, h, 0, font)
+	labelColor[hw] = color
+	labelBrush[hw] = brush
+	return hw
 }
-func edit(parent uintptr, text string, x, y, w, id int) uintptr {
-	return control(parent, "EDIT", text, wsBorder|wsTabStop|esAutoHScroll, x, y, w, 27, id, fontMain)
+func panelLabel(parent uintptr, text string, x, y, w, h int, font uintptr) uintptr {
+	return label(parent, text, x, y, w, h, font, colText, brushPanel)
 }
-func button(parent uintptr, text string, x, y, w, id int) uintptr {
-	return control(parent, "BUTTON", text, wsTabStop|bsPushButton, x, y, w, 34, id, fontMain)
+func mutedLabel(parent uintptr, text string, x, y, w, h int) uintptr {
+	return label(parent, text, x, y, w, h, fontSmall, colMuted, brushPanel)
 }
-func combo(parent uintptr, items []string, x, y, w, id int) uintptr {
-	hw := control(parent, "COMBOBOX", "", cbsDropdownList|wsVScroll|wsTabStop, x, y, w, 220, id, fontMain)
-	for _, it := range items {
-		procSendMessageW.Call(hw, cbAddString, 0, uintptr(unsafe.Pointer(utf16(it))))
-	}
-	procSendMessageW.Call(hw, cbSetCurSel, 0, 0)
+func edit(parent uintptr, text string, x, y, w, h, id int) uintptr {
+	return control(parent, "EDIT", text, wsBorder|wsTabStop|esAutoHScroll, x, y, w, h, id, fontMain)
+}
+func button(parent uintptr, text string, x, y, w, h, id int, kind string) uintptr {
+	hw := control(parent, "BUTTON", text, wsTabStop|bsOwnerDraw, x, y, w, h, id, fontMain)
+	buttonKind[hw] = kind
 	return hw
 }
 func setText(hw uintptr, s string) {
 	if hw != 0 {
 		procSetWindowTextW.Call(hw, uintptr(unsafe.Pointer(utf16(s))))
+		procInvalidateRect.Call(hw, 0, 1)
 	}
 }
 func getText(hw uintptr) string {
@@ -201,22 +233,12 @@ func getText(hw uintptr) string {
 	procGetWindowTextW.Call(hw, uintptr(unsafe.Pointer(&buf[0])), n+1)
 	return syscall.UTF16ToString(buf)
 }
-func comboSel(hw uintptr, items []string) string {
-	i, _, _ := procSendMessageW.Call(hw, cbGetCurSel, 0, 0)
-	if int(i) >= 0 && int(i) < len(items) {
-		return items[i]
-	}
-	return items[0]
-}
 func msgBox(parent uintptr, title, text string) {
 	procMessageBoxW.Call(parent, uintptr(unsafe.Pointer(utf16(text))), uintptr(unsafe.Pointer(utf16(title))), 0x40)
 }
-func openPath(path string) {
-	procShellExecuteW.Call(0, uintptr(unsafe.Pointer(utf16("open"))), uintptr(unsafe.Pointer(utf16(path))), 0, 0, 1)
-}
 func copyToClipboard(text string) {
 	u, _ := syscall.UTF16FromString(text)
-	h, _, _ := procGlobalAlloc.Call(0x0042, uintptr(len(u)*2)) // GMEM_MOVEABLE|ZEROINIT
+	h, _, _ := procGlobalAlloc.Call(0x0042, uintptr(len(u)*2))
 	if h == 0 {
 		return
 	}
@@ -228,372 +250,276 @@ func copyToClipboard(text string) {
 	procGlobalUnlock.Call(h)
 	if r, _, _ := procOpenClipboard.Call(mainWin); r != 0 {
 		procEmptyClipboard.Call()
-		procSetClipboardData.Call(13, h) // CF_UNICODETEXT
+		procSetClipboardData.Call(13, h)
 		procCloseClipboard.Call()
 	}
 }
+func showGroup(group []uintptr, show bool) {
+	cmd := uintptr(swHide)
+	if show {
+		cmd = swShow
+	}
+	for _, hw := range group {
+		procShowWindow.Call(hw, cmd)
+	}
+}
 
-// --- App state ---
 const (
-	idNavBase = 200
-	idTarget  = 300 + iota
-	idProject
-	idCommand
-	idAOB
+	idNavBase     = 200
+	idSettingsBtn = 300 + iota
+	idGuideBtn
+	idExportBtn
+	idPrimaryBtn
+	idOpenPEBtn
 	idPalette
-	idInspect
-	idStrings
-	idDisasm
-	idAOBSearch
-	idDemoTarget
-	idCheckpoint
-	idUndo
-	idRecycle
-	idBuild
-	idCancel
-	idRunTest
-	idDiff
-	idSaveVault
-	idExportSTX
-	idImportSTX
-	idHandoff
-	idScanPacks
-	idDummyPack
-	idAdvisor
-	idReport
-	idSelfDiag
-	idFieldGuide
-	idRoleBrief
-	idOpenData
-	idCopyOutput
-	idAbout
-	idLog
-	idProgress
-	idModuleTitle
-	idPackScan2
-	idPackDummy2
-	idPackClose
-	idGuide
-	idSettings
-	idUpdateCheck
 	idFilter
-	idStatusBar
+	idCopyString
+	idSendAOB
 	idGuideClose
-	idSetAutosave
-	idSetGuide
-	idSetPacks
-	idSetUpdate
-	idSetClose
+	idSectionBase = 400
+	idStringBase  = 420
 )
 
 var (
-	app         *thunder.App
-	mainWin     uintptr
-	packWin     uintptr
-	guideWin    uintptr
-	settingsWin uintptr
-	statusBar   uintptr
-	edFilter    uintptr
-	logBox      uintptr
-	progressBox uintptr
-	moduleTitle uintptr
-	edTarget    uintptr
-	edProject   uintptr
-	edCommand   uintptr
-	edAOB       uintptr
-	edPalette   uintptr
-	modules     = []string{"Storm Core", "Inspector", "Disasm / AOB", "Build Runner", "Test Deck", "Vault", "Field Guide", "Role Split", "Handoff", "Packs", "Advisor", "Report"}
-	moduleHelp  = map[string]string{
-		"Storm Core":   "Event journal, checkpoint, 50-step undo, recycle bin. Bina snapshot waar nahi.",
-		"Inspector":    "Apni exe/dll ka path likho, Inspect PE (primary) dabao: headers, sections entropy bars, imports group, TLS callbacks, packer, signature, risk breakdown. ? guide bhi hai. Sirf parhta hai.",
-		"Disasm / AOB": "Entry hex view aur AOB pattern search (48 8B ?? ??). Read-only, koi patch nahi.",
-		"Build Runner": "Project folder + command (go build ./... / msbuild) — live output, error file:line, Cancel.",
-		"Test Deck":    "Apni exe chalao: exit code, timing, PASS/FAIL, before/after diff.",
-		"Vault":        "Save/resume, autosave 10s, Export/Import .stx doosri machine ke liye.",
-		"Field Guide":  "Har pane ki madad aur Urdu glossary. ? drawer ka kaam yahi button karta hai.",
-		"Role Split":   "AUTO / YOU / AI tag, sirf mera kaam filter, AI brief copy-ready.",
-		"Handoff":      "HANDOFF.md + context.json + adr + manifest + checksums ek click me.",
-		"Packs":        "packs/ scan, pack.json, dummy example pack button+panel. Kharab pack chhup jata hai, crash nahi.",
-		"Advisor":      "Toolchain version check aur upgrade mashwara. Kuch install nahi karta.",
-		"Report":       "Markdown + JSON report, checksums, zip export.",
-	}
-	mu         sync.Mutex
-	logQueue   []string
-	progText   string
-	busy       bool
-	tickCount  int
-	beforeSnap map[string]string
+	app           *thunder.App
+	mainWin       uintptr
+	guideWin      uintptr
+	titleLabel    uintptr
+	subtitleLabel uintptr
+	primaryBtn    uintptr
+	statusLabel   uintptr
+	readyLabel    uintptr
+	edPalette     uintptr
+	edFilter      uintptr
+	edAOB         uintptr
+	disasmTitle   uintptr
+	disasmBox     uintptr
+	otherTitle    uintptr
+	otherBox      uintptr
+	modules       = []string{"Inspector", "Disasm", "Strings", "Build Runner", "Test Deck", "Report", "Vault", "Handoff", "Packs"}
+	currentPane   = "Inspector"
+	loaded        bool
+	selectedStr   int
+	tickCount     int
+	emptyGroup    []uintptr
+	dummyGroup    []uintptr
+	disasmGroup   []uintptr
+	otherGroup    []uintptr
+	navButtons    []uintptr
 )
 
-func queueLog(s string) {
-	mu.Lock()
-	logQueue = append(logQueue, time.Now().Format("15:04:05")+"  "+s)
-	mu.Unlock()
-}
-func queueProg(msg string) {
-	mu.Lock()
-	progText = msg
-	mu.Unlock()
-}
-func flushLog() {
-	mu.Lock()
-	lines := logQueue
-	logQueue = nil
-	prog := progText
-	mu.Unlock()
-	if len(lines) > 0 && logBox != 0 {
-		cur := getText(logBox)
-		if cur != "" {
-			cur += "\r\n"
-		}
-		cur += strings.Join(lines, "\r\n")
-		if len(cur) > 60000 {
-			cur = cur[len(cur)-60000:]
-		}
-		setText(logBox, cur)
-		procSendMessageW.Call(logBox, emSetSel, uintptr(len(cur)), uintptr(len(cur)))
-		procSendMessageW.Call(logBox, emScrollCaret, 0, 0)
+func primaryText(pane string) string {
+	switch pane {
+	case "Inspector":
+		return "⌕  Inspect"
+	case "Disasm":
+		return "Search AOB"
+	case "Strings":
+		return "Copy String"
+	case "Build Runner":
+		return "▶  Build"
+	case "Test Deck":
+		return "▶  Run Tests"
+	case "Report":
+		return "Export Report"
+	case "Vault":
+		return "Save Vault"
+	case "Handoff":
+		return "Make Handoff"
+	case "Packs":
+		return "Scan Packs"
+	case "Settings":
+		return "Save Settings"
 	}
-	if prog != "" {
-		setText(progressBox, prog)
+	return "Inspect"
+}
+func subtitleText(pane string) string {
+	switch pane {
+	case "Inspector":
+		return "PE Inspector  •  Static analysis  •  No execution"
+	case "Disasm":
+		return "Disasm  •  Dummy offset view  •  Read-only"
+	case "Strings":
+		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
+	case "Settings":
+		return "Settings  •  Feature flags  •  Local only"
+	default:
+		return pane + "  •  Dummy data  •  P1 UI shell"
 	}
 }
 
-func runAsync(name string, fn func() (string, error)) {
-	mu.Lock()
-	if busy {
-		mu.Unlock()
-		queueLog("Ek kaam pehle se chal raha hai. Cancel dabao ya intezar karo.")
-		return
+func setPane(pane string) {
+	currentPane = pane
+	setText(titleLabel, pane)
+	setText(subtitleLabel, subtitleText(pane))
+	setText(primaryBtn, primaryText(pane))
+	for i, m := range modules {
+		if m == pane {
+			buttonKind[navButtons[i]] = "navsel"
+		} else {
+			buttonKind[navButtons[i]] = "nav"
+		}
+		procInvalidateRect.Call(navButtons[i], 0, 1)
 	}
-	busy = true
-	mu.Unlock()
-	queueLog(name + " shuru...")
-	queueProg(name + " chal raha hai... (Cancel button se rukega)")
-	go func() {
-		defer func() {
-			mu.Lock()
-			busy = false
-			mu.Unlock()
-		}()
-		out, err := fn()
-		if out != "" {
-			queueLog(out)
-		}
-		if err != nil {
-			queueLog("ERROR: " + err.Error())
-			queueProg("Error - log dekho, retry kar sakte ho")
-			return
-		}
-		queueProg(name + " mukammal")
-	}()
+	// Inspector/Strings dummy data ek hi binding layout me hai.
+	isInspector := pane == "Inspector" || pane == "Strings"
+	showGroup(emptyGroup, isInspector && !loaded)
+	showGroup(dummyGroup, isInspector && loaded)
+	showGroup(disasmGroup, pane == "Disasm")
+	showGroup(otherGroup, !isInspector && pane != "Disasm")
+	if !isInspector && pane != "Disasm" {
+		setText(otherTitle, pane)
+		setText(otherBox, dummyPaneText(pane))
+	}
+	setText(readyLabel, "v1.2   ●  Ready")
 }
 
-func syncInputs() {
-	app.WS.TargetPath = strings.TrimSpace(getText(edTarget))
-	app.WS.ProjectDir = strings.TrimSpace(getText(edProject))
-	app.WS.BuildCommand = strings.TrimSpace(getText(edCommand))
-	app.WS.AOBPattern = strings.TrimSpace(getText(edAOB))
+func dummyPaneText(pane string) string {
+	switch pane {
+	case "Build Runner":
+		return "Project        sample-app\nCommand        go build ./...\nStatus         Dummy — abhi build nahi chala\n\nLog\n  [dummy] Build Runner shell tayyar hai.\n  [dummy] Asal build baad wale phase me aayega."
+	case "Test Deck":
+		return "Test                 Result      Time\nsample-app smoke     PASS        0.42s\ninspector dummy      PASS        0.08s\nreport dummy         PASS        0.11s\n\nExit code: 0   (dummy data)"
+	case "Report":
+		return "Report               sample-app\nRisk score           18 / 100  (Low risk)\nSections             3\nImports              4 DLLs · 87 functions\nStrings              1,284 found\n\nMarkdown + JSON baad wale phase me export hoga. (dummy)"
+	case "Vault":
+		return "Workspace            sample-app\nAutosave             On\nLast saved           Dummy time\nExport               .stx (dummy)\n\nData sirf isi PC par rehta hai."
+	case "Handoff":
+		return "HANDOFF.md           Dummy\ncontext.json         Dummy\nadr/                 Dummy\nmanifest.json        Dummy\nchecksums            Dummy"
+	case "Packs":
+		return "Dummy Pack           v1.0.0\napiVersion           1\nCommands             dummy.hello\nPanels               Dummy Panel\n\nPacks declarative hain, koi DLL load nahi hota."
+	case "Settings":
+		return "Autosave             On\nField Guide          On\nPacks                On\nUpdate Check         On\nInspector Deep       On\n\nData: Documents\\SK Thunder\nKoi cloud nahi, koi key hardcode nahi."
+	}
+	return pane + " dummy data"
+}
+
+func loadDummy() {
+	loaded = true
+	setPane(currentPane)
+	setText(statusLabel, app.StatusLine())
 }
 
 func onCommand(id int) {
-	target := strings.TrimSpace(getText(edTarget))
-	project := strings.TrimSpace(getText(edProject))
-	command := strings.TrimSpace(getText(edCommand))
-	aob := strings.TrimSpace(getText(edAOB))
 	switch {
 	case id >= idNavBase && id < idNavBase+len(modules):
-		m := modules[id-idNavBase]
-		setText(moduleTitle, m)
-		queueLog(m + ": " + moduleHelp[m])
-		if m == "Packs" {
-			openPacks()
+		setPane(modules[id-idNavBase])
+	case id >= idSectionBase && id < idSectionBase+len(thunder.DummySections):
+		s := thunder.DummySections[id-idSectionBase]
+		setPane("Disasm")
+		setText(disasmTitle, "Disasm — "+s.Name+"  @  "+s.Offset)
+		setText(disasmBox, fmt.Sprintf("%s  48 8B 05 12 34 00 00    mov rax, [rip+0x3412]\n%s  48 85 C0                test rax, rax\n%s  74 0A                   je  +0x0A\n%s  E8 20 01 00 00          call 0x%X\n\nDummy data — koi parsing nahi, read-only shell hai.",
+			s.Offset, s.Offset, s.Offset, s.Offset, 0x401200))
+	case id >= idStringBase && id < idStringBase+len(thunder.DummyStrings):
+		selectedStr = id - idStringBase
+		setText(readyLabel, "v1.2   ●  String selected: "+thunder.DummyStrings[selectedStr].Value)
+	case id == idOpenPEBtn:
+		loadDummy()
+	case id == idPrimaryBtn:
+		switch currentPane {
+		case "Inspector":
+			loadDummy()
+		case "Strings":
+			copyToClipboard(thunder.DummyStrings[selectedStr].Value)
+			setText(readyLabel, "v1.2   ●  String copy ho gayi")
+		case "Disasm":
+			setText(readyLabel, "v1.2   ●  AOB dummy search: "+getText(edAOB))
+		default:
+			setText(readyLabel, "v1.2   ●  "+primaryText(currentPane)+" (dummy)")
 		}
-		if m == "Field Guide" {
-			queueLog(thunder.FieldGuide())
-		}
-	case id == idDemoTarget:
-		exe, _ := os.Executable()
-		setText(edTarget, exe)
-		queueLog("Demo target: yehi SK Thunder exe apni binary ke tor par set ho gayi. Ab Inspect dabao.")
-	case id == idInspect:
-		runAsync("Inspector", func() (string, error) {
-			info, err := app.InspectWithProgress(target, func(pct int, msg string) {
-				queueProg(fmt.Sprintf("Inspector %d%% — %s (Cancel se rukega)", pct, msg))
-			})
-			if err != nil {
-				return "", err
-			}
-			return info.String(), nil
-		})
-	case id == idStrings:
-		filter := strings.TrimSpace(getText(edFilter))
-		runAsync("Strings", func() (string, error) { return thunder.StringsFiltered(target, 200, filter) })
-	case id == idGuide:
+	case id == idCopyString:
+		copyToClipboard(thunder.DummyStrings[selectedStr].Value)
+		setText(readyLabel, "v1.2   ●  String copy ho gayi")
+	case id == idSendAOB:
+		pattern := thunder.StringToAOB(thunder.DummyStrings[selectedStr].Value)
+		setPane("Disasm")
+		setText(edAOB, pattern)
+		setText(disasmTitle, "Disasm — AOB from string")
+		setText(disasmBox, "AOB pattern: "+pattern+"\nString: "+thunder.DummyStrings[selectedStr].Value+"\n\nDummy data — asal search baad wale phase me.")
+	case id == idGuideBtn:
 		openGuide()
-	case id == idSettings:
-		openSettings()
-	case id == idUpdateCheck:
-		runAsync("Update Check", func() (string, error) {
-			manifest := filepath.Join(app.DataDir, "update-manifest.json")
-			if _, err := os.Stat(manifest); err != nil {
-				return app.WriteUpdateManifestExample()
-			}
-			return thunder.CheckUpdateManifest(manifest)
-		})
-	case id == idDisasm:
-		runAsync("Disasm", func() (string, error) { return thunder.HexDisasm(target, 128) })
-	case id == idAOBSearch:
-		runAsync("AOB search", func() (string, error) { return thunder.AOBSearch(target, aob) })
-	case id == idCheckpoint:
-		runAsync("Checkpoint", func() (string, error) { return app.Checkpoint(target) })
-	case id == idUndo:
-		runAsync("Undo", func() (string, error) { return app.Undo() })
-	case id == idRecycle:
-		runAsync("Recycle", func() (string, error) { return app.Recycle(target) })
-	case id == idBuild:
-		syncInputs()
-		runAsync("Build", func() (string, error) {
-			return app.Build(project, command, func(line string) { queueLog(line) })
-		})
-	case id == idCancel:
-		queueLog(app.CancelCurrent())
-	case id == idRunTest:
-		runAsync("Test Deck", func() (string, error) {
-			return app.RunTest(target, "", 0, func(line string) { queueLog(line) })
-		})
-	case id == idDiff:
-		runAsync("Diff", func() (string, error) {
-			dir := project
-			if dir == "" {
-				dir = filepath.Dir(target)
-			}
-			now, err := thunder.SnapshotHashes(dir)
-			if err != nil {
-				return "", err
-			}
-			if beforeSnap == nil {
-				beforeSnap = now
-				return fmt.Sprintf("Before snapshot le liya (%d files). Kaam ke baad Diff dobara dabao.", len(now)), nil
-			}
-			out := thunder.DiffHashes(beforeSnap, now)
-			beforeSnap = now
-			return out, nil
-		})
-	case id == idSaveVault:
-		syncInputs()
-		if err := app.Save(); err != nil {
-			queueLog("ERROR: " + err.Error())
-		} else {
-			queueLog("Vault save ho gaya: " + app.DataDir)
-		}
-	case id == idExportSTX:
-		syncInputs()
-		runAsync("Export .stx", func() (string, error) { return app.ExportSTX() })
-	case id == idImportSTX:
-		// Import ke liye .stx ka path Target wali jagah likho
-		runAsync("Import .stx", func() (string, error) { return app.ImportSTX(target) })
-	case id == idHandoff:
-		syncInputs()
-		runAsync("Handoff", func() (string, error) { return app.Handoff() })
-	case id == idScanPacks:
-		_, summary := app.ScanPacks()
-		queueLog(summary)
-	case id == idDummyPack:
-		queueLog(app.DummyPackAction())
-	case id == idAdvisor:
-		runAsync("Advisor", func() (string, error) { return thunder.Advisor(), nil })
-	case id == idReport:
-		runAsync("Report", func() (string, error) { return app.Report(target) })
-	case id == idSelfDiag:
-		runAsync("Self-Diag", func() (string, error) { return app.SelfDiag() })
-	case id == idFieldGuide:
-		queueLog(thunder.FieldGuide())
-	case id == idRoleBrief:
-		brief := thunder.RoleBrief(command)
-		queueLog(brief)
-		copyToClipboard(brief)
-		queueLog("AI brief clipboard par copy ho gaya.")
-	case id == idOpenData:
-		openPath(app.DataDir)
-	case id == idCopyOutput:
-		copyToClipboard(getText(logBox))
-		queueLog("Output clipboard par copy ho gaya.")
-	case id == idAbout:
-		msgBox(mainWin, "SK Thunder by Sajid Khan",
-			"SK Thunder by Sajid Khan v1.1\nApni binaries/projects ka workbench: parho, build, test, report.\nFounder: Sajid Ali Khan Baloch\nCW ProbFixer, Super Market Depalpur\nWhatsApp: 03000241525\n\nScope: koi hook/patch/inject nahi. Sirf apni app.")
+	case id == idExportBtn:
+		setText(readyLabel, "v1.2   ●  Export dummy hai, asal report baad me")
+	case id == idSettingsBtn:
+		setPane("Settings")
+	case id == idGuideClose:
+		procDestroyWindow.Call(guideWin)
+		guideWin = 0
 	}
 }
 
-// Command palette (Ctrl+K): naam likho, Enter ki jagah Run dabao ya Ctrl+K phir naam.
 func runPalette() {
 	q := strings.ToLower(strings.TrimSpace(getText(edPalette)))
-	if q == "" {
-		procSetFocus.Call(edPalette)
-		queueLog("Command palette: inspect / build / test / report / packs / advisor / guide likho.")
+	for _, m := range modules {
+		if strings.Contains(strings.ToLower(m), q) && q != "" {
+			setPane(m)
+			return
+		}
+	}
+	if q == "settings" {
+		setPane("Settings")
 		return
 	}
-	switch {
-	case strings.Contains(q, "inspect"):
-		onCommand(idInspect)
-	case strings.Contains(q, "build"):
-		onCommand(idBuild)
-	case strings.Contains(q, "test"):
-		onCommand(idRunTest)
-	case strings.Contains(q, "report"):
-		onCommand(idReport)
-	case strings.Contains(q, "pack"):
-		onCommand(idScanPacks)
-	case strings.Contains(q, "advisor"):
-		onCommand(idAdvisor)
-	case strings.Contains(q, "guide"):
-		onCommand(idFieldGuide)
-	case strings.Contains(q, "handoff"):
-		onCommand(idHandoff)
-	case strings.Contains(q, "undo"):
-		onCommand(idUndo)
-	case strings.Contains(q, "settings"):
-		onCommand(idSettings)
-	case strings.Contains(q, "update"):
-		onCommand(idUpdateCheck)
-	case strings.Contains(q, "guide") || q == "?":
-		onCommand(idGuide)
-	default:
-		queueLog("Palette: ye command nahi mili: " + q + " (inspect/build/test/report/packs/advisor/guide/handoff/undo)")
+	procSetFocus.Call(edPalette)
+	setText(readyLabel, "v1.2   ●  Command palette: inspector / disasm / strings / build / report")
+}
+
+func drawButton(di *drawItem) {
+	kind := buttonKind[di.hwndItem]
+	brush := brushPanel
+	textCol := colText
+	align := uintptr(dtCenter | dtVCenter | dtSingleLine)
+	switch kind {
+	case "primary":
+		brush = brushAcc
+		textCol = rgb(4, 32, 29)
+	case "navsel":
+		brush = brushAccD
+		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
+	case "nav":
+		brush = brushBg
+		textCol = colMuted
+		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
+	case "row":
+		brush = brushPanel
+		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
+	case "secondary":
+		brush = brushPan2
 	}
+	procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&di.rcItem)), brush)
+	procSetTextColor.Call(di.hDC, textCol)
+	procSetBkMode.Call(di.hDC, 1)
+	text := getText(di.hwndItem)
+	r := di.rcItem
+	if kind == "nav" || kind == "navsel" || kind == "row" {
+		r.left += 12
+	}
+	procDrawTextW.Call(di.hDC, uintptr(unsafe.Pointer(utf16(text))), uintptr(len([]rune(text))), uintptr(unsafe.Pointer(&r)), align)
 }
 
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wmCommand:
-		id := int(wParam & 0xffff)
-		if id == idPackScan2 || id == idPackDummy2 || id == idPackClose {
-			onPackCommand(id)
-			return 0
-		}
-		if id == idGuideClose {
-			procDestroyWindow.Call(guideWin)
-			guideWin = 0
-			return 0
-		}
-		if id >= idSetAutosave && id <= idSetClose {
-			onSettingsCommand(id)
-			return 0
-		}
-		onCommand(id)
+		onCommand(int(wParam & 0xffff))
 		return 0
+	case wmDrawItem:
+		drawButton(*(**drawItem)(unsafe.Pointer(&lParam)))
+		return 1
 	case wmTimer:
-		flushLog()
-		if statusBar != 0 && app != nil {
-			setText(statusBar, app.StatusLine())
-		}
 		tickCount++
-		if tickCount%40 == 0 && app.WS.Flags["autosave"] { // 250ms x 40 = 10s autosave
-			syncInputs()
+		if statusLabel != 0 && app != nil {
+			setText(statusLabel, app.StatusLine())
+		}
+		if tickCount%40 == 0 && app.WS.Flags["autosave"] {
 			_ = app.Save()
 		}
 		return 0
-	case wmCtlColorStatic, wmCtlColorBtn:
+	case wmCtlColorStatic:
+		if c, ok := labelColor[lParam]; ok {
+			procSetTextColor.Call(wParam, c)
+			procSetBkMode.Call(wParam, 1)
+			return labelBrush[lParam]
+		}
 		procSetTextColor.Call(wParam, colText)
 		procSetBkMode.Call(wParam, 1)
 		return brushBg
@@ -603,18 +529,11 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		return brushEdit
 	case wmDestroy:
 		if hwnd == mainWin {
-			syncInputs()
 			_ = app.Save()
 			procPostQuitMessage.Call(0)
 		}
-		if hwnd == packWin {
-			packWin = 0
-		}
 		if hwnd == guideWin {
 			guideWin = 0
-		}
-		if hwnd == settingsWin {
-			settingsWin = 0
 		}
 		return 0
 	}
@@ -622,109 +541,22 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	return r
 }
 
-// --- Packs / Extensions window ---
-func openPacks() {
-	if packWin != 0 {
-		procShowWindow.Call(packWin, 5)
-		procUpdateWindow.Call(packWin)
-		return
-	}
-	packWin = createWindow("SKThunderPacks", "SK Thunder - Packs / Extensions", wsOverlappedWindow, 260, 140, 640, 420, 0, 0)
-	if packWin == 0 {
-		_, summary := app.ScanPacks()
-		msgBox(mainWin, "SK Thunder Packs", summary)
-		return
-	}
-	label(packWin, "Packs (declarative, koi DLL/inject nahi)", 20, 16, 560, 26, fontTitle)
-	_, summary := app.ScanPacks()
-	control(packWin, "EDIT", summary, wsBorder|esMultiline|esReadOnly|wsVScroll, 20, 52, 590, 250, 0, fontSmall)
-	button(packWin, "Scan Packs", 20, 320, 170, idPackScan2)
-	button(packWin, "Dummy Pack Button", 210, 320, 200, idPackDummy2)
-	button(packWin, "Band Karo", 430, 320, 150, idPackClose)
-	procShowWindow.Call(packWin, 5)
-	procUpdateWindow.Call(packWin)
-}
-
-func onPackCommand(id int) {
-	switch id {
-	case idPackScan2:
-		_, summary := app.ScanPacks()
-		queueLog(summary)
-		msgBox(packWin, "Packs", summary)
-	case idPackDummy2:
-		msgBox(packWin, "Dummy Panel", app.DummyPackAction())
-	case idPackClose:
-		procDestroyWindow.Call(packWin)
-		packWin = 0
-	}
-}
-
-// --- Inspector ? Guide drawer ---
+// ? drawer: har pane ki asli Urdu guide, right side drawer window.
 func openGuide() {
 	if guideWin != 0 {
-		procShowWindow.Call(guideWin, 5)
-		procUpdateWindow.Call(guideWin)
-		return
+		procDestroyWindow.Call(guideWin)
+		guideWin = 0
 	}
-	guideWin = createWindow("SKThunderGuide", "SK Thunder - Inspector Guide ?", wsOverlappedWindow, 300, 120, 680, 560, 0, 0)
+	guideWin = createWindow("SKThunderGuide", currentPane+" Guide ?", wsOverlappedWindow, 1080, 70, 500, 760, 0, 0)
 	if guideWin == 0 {
-		msgBox(mainWin, "Inspector Guide", thunder.InspectorGuide())
+		msgBox(mainWin, currentPane+" Guide ?", thunder.PaneGuide(currentPane))
 		return
 	}
-	label(guideWin, "Inspector Guide ? — Roman Urdu", 20, 14, 560, 28, fontTitle)
-	control(guideWin, "EDIT", thunder.InspectorGuide(), wsBorder|esMultiline|esReadOnly|wsVScroll, 20, 50, 625, 420, 0, fontSmall)
-	button(guideWin, "Band Karo", 20, 486, 160, idGuideClose)
-	procShowWindow.Call(guideWin, 5)
+	label(guideWin, currentPane+" Guide ?", 20, 16, 420, 30, fontTitle, colText, brushBg)
+	control(guideWin, "EDIT", thunder.PaneGuide(currentPane), wsBorder|esMultiline|esReadOnly|wsVScroll, 20, 58, 450, 610, 0, fontMain)
+	button(guideWin, "Band Karo", 20, 686, 160, 38, idGuideClose, "secondary")
+	procShowWindow.Call(guideWin, swShow)
 	procUpdateWindow.Call(guideWin)
-}
-
-// --- Settings alag pane ---
-func settingsText() string {
-	f := app.WS.Flags
-	return fmt.Sprintf("Settings (feature flags — naya behavior flag ke baghair nahi)\n\nAutosave: %v\nField Guide: %v\nPacks: %v\nUpdate Check: %v\nInspector Deep: %v\n\nData sirf isi PC par: %s\nKoi cloud nahi, koi key hardcode nahi.\nUpdater custom aur packs ko kabhi nahi chhoota.",
-		f["autosave"], f["fieldGuide"], f["packs"], f["updateCheck"], f["inspectorDeep"], app.DataDir)
-}
-func openSettings() {
-	if settingsWin != 0 {
-		procShowWindow.Call(settingsWin, 5)
-		procUpdateWindow.Call(settingsWin)
-		return
-	}
-	settingsWin = createWindow("SKThunderSettings", "SK Thunder - Settings", wsOverlappedWindow, 320, 140, 640, 500, 0, 0)
-	if settingsWin == 0 {
-		msgBox(mainWin, "Settings", settingsText())
-		return
-	}
-	label(settingsWin, "Settings", 20, 14, 400, 28, fontTitle)
-	control(settingsWin, "EDIT", settingsText(), wsBorder|esMultiline|esReadOnly|wsVScroll, 20, 50, 585, 260, 0, fontSmall)
-	button(settingsWin, "Autosave On/Off", 20, 330, 180, idSetAutosave)
-	button(settingsWin, "Guide On/Off", 215, 330, 180, idSetGuide)
-	button(settingsWin, "Packs On/Off", 410, 330, 180, idSetPacks)
-	button(settingsWin, "Update Check On/Off", 20, 386, 220, idSetUpdate)
-	button(settingsWin, "Band Karo", 410, 386, 180, idSetClose)
-	procShowWindow.Call(settingsWin, 5)
-	procUpdateWindow.Call(settingsWin)
-}
-func onSettingsCommand(id int) {
-	toggle := func(key string) {
-		app.WS.Flags[key] = !app.WS.Flags[key]
-		_ = app.Save()
-		queueLog("Settings: " + key + " = " + fmt.Sprint(app.WS.Flags[key]))
-		msgBox(settingsWin, "Settings", settingsText())
-	}
-	switch id {
-	case idSetAutosave:
-		toggle("autosave")
-	case idSetGuide:
-		toggle("fieldGuide")
-	case idSetPacks:
-		toggle("packs")
-	case idSetUpdate:
-		toggle("updateCheck")
-	case idSetClose:
-		procDestroyWindow.Call(settingsWin)
-		settingsWin = 0
-	}
 }
 
 func main() {
@@ -734,109 +566,220 @@ func main() {
 			return
 		}
 	}
-	defer func() {
-		if r := recover(); r != nil && app != nil {
-			// Crash journal: minidump ki jagah saaf crash report (honest limit)
-			_ = os.WriteFile(filepath.Join(app.DataDir, "logs", "crash.txt"),
-				[]byte(fmt.Sprintf("SK Thunder crash: %v\nWaqt: %s\n", r, time.Now())), 0o644)
-			msgBox(0, "SK Thunder", fmt.Sprintf("App band ho gaya, crash report logs folder me hai: %v", r))
-		}
-	}()
 	var err error
 	app, err = thunder.Open()
 	if err != nil {
 		msgBox(0, "SK Thunder", "Data folder nahi bana: "+err.Error())
 		return
 	}
-	fontMain = makeFont(15, false)
-	fontTitle = makeFont(21, true)
-	fontSmall = makeFont(13, false)
-	// Har createWindow class lazmi register (regression test isay check karta hai)
+	defer func() {
+		if r := recover(); r != nil {
+			_ = os.WriteFile(filepath.Join(app.DataDir, "logs", "crash.txt"),
+				[]byte(fmt.Sprintf("SK Thunder crash: %v\nWaqt: %s\n", r, time.Now())), 0o644)
+		}
+	}()
+	fontMain = makeFont(15, false, "Segoe UI")
+	fontTitle = makeFont(24, true, "Segoe UI")
+	fontSmall = makeFont(13, false, "Segoe UI")
+	fontMono = makeFont(13, false, "Consolas")
+	fontBig = makeFont(42, true, "Segoe UI")
 	registerClass("SKThunderMain")
-	registerClass("SKThunderPacks")
 	registerClass("SKThunderGuide")
-	registerClass("SKThunderSettings")
-	mainWin = createWindow("SKThunderMain", "SK Thunder by Sajid Khan v1.1 - CW ProbFixer", wsOverlappedWindow, 40, 30, 1380, 840, 0, 0)
+	mainWin = createWindow("SKThunderMain", "SK Thunder by Sajid Khan v1.2 - CW ProbFixer", wsOverlappedWindow, 20, 20, 1600, 960, 0, 0)
 	if mainWin == 0 {
 		msgBox(0, "SK Thunder", "Window nahi bani.")
 		return
 	}
-	// Left sidebar (pane 1)
-	label(mainWin, "SK Thunder", 16, 12, 170, 30, fontTitle)
-	label(mainWin, "by Sajid Khan", 16, 42, 170, 22, fontSmall)
-	// Grouped sidebar hard-lock: Analysis / Build / Verify / Keep, flat nahi.
-	y := 74
-	for _, g := range thunder.SidebarGroups() {
-		label(mainWin, "— "+g.Group+" —", 16, y, 170, 20, fontSmall)
-		y += 22
-		for _, m := range g.Modules {
-			idx := 0
-			for i, mm := range modules {
-				if mm == m {
-					idx = i
-				}
-			}
-			button(mainWin, m, 16, y, 170, idNavBase+idx)
-			y += 38
-		}
-		y += 6
-	}
-	button(mainWin, "Settings", 16, y+4, 170, idSettings)
-	label(mainWin, "Founder: Sajid Ali\nKhan Baloch\nCW ProbFixer\n03000241525", 16, 690, 170, 80, fontSmall)
-	// Center workspace (pane 2)
-	moduleTitle = label(mainWin, "Inspector", 210, 12, 360, 30, fontTitle)
-	button(mainWin, "? Guide", 580, 10, 110, idGuide)
-	label(mainWin, "Ek accent, ek primary button: Inspect PE", 705, 14, 260, 24, fontSmall)
-	label(mainWin, "Apni exe/dll path", 210, 50, 150, 24, fontMain)
-	edTarget = edit(mainWin, app.WS.TargetPath, 365, 48, 600, idTarget)
-	label(mainWin, "Project folder", 210, 84, 150, 24, fontMain)
-	edProject = edit(mainWin, app.WS.ProjectDir, 365, 82, 600, idProject)
-	label(mainWin, "Build command", 210, 118, 150, 24, fontMain)
-	edCommand = edit(mainWin, app.WS.BuildCommand, 365, 116, 380, idCommand)
-	label(mainWin, "AOB pattern", 760, 118, 95, 24, fontMain)
-	edAOB = edit(mainWin, app.WS.AOBPattern, 858, 116, 107, idAOB)
-	label(mainWin, "Ctrl+K palette", 210, 152, 150, 24, fontMain)
-	edPalette = edit(mainWin, "", 365, 150, 380, idPalette)
-	label(mainWin, "Strings filter", 760, 152, 95, 24, fontMain)
-	edFilter = edit(mainWin, "", 858, 150, 107, idFilter)
-	actions := []struct {
-		text string
-		id   int
-	}{
-		{"Demo Target (apni exe)", idDemoTarget}, {"▶ Inspect PE", idInspect}, {"Strings", idStrings}, {"Disasm / Hex", idDisasm},
-		{"AOB Search", idAOBSearch}, {"Checkpoint", idCheckpoint}, {"Undo", idUndo}, {"Recycle File", idRecycle},
-		{"Build", idBuild}, {"Cancel", idCancel}, {"Run Test", idRunTest}, {"Diff Snapshot", idDiff},
-		{"Save Vault", idSaveVault}, {"Export .stx", idExportSTX}, {"Import .stx", idImportSTX}, {"Handoff Pack", idHandoff},
-		{"Scan Packs", idScanPacks}, {"Dummy Pack", idDummyPack}, {"Advisor", idAdvisor}, {"Report", idReport},
-		{"Self-Diag", idSelfDiag}, {"Field Guide ?", idFieldGuide}, {"Role Brief Copy", idRoleBrief}, {"Open Data Folder", idOpenData},
-		{"Copy Output", idCopyOutput}, {"Update Check", idUpdateCheck}, {"About / WhatsApp", idAbout},
-	}
-	for i, a := range actions {
-		x := 210 + (i%4)*192
-		y := 196 + (i/4)*42
-		button(mainWin, a.text, x, y, 182, a.id)
-	}
-	statusBar = label(mainWin, app.StatusLine(), 210, 196+7*42, 755, 44, fontSmall)
-	// Right inspector (pane 3)
-	label(mainWin, "Inspector / Log", 990, 12, 340, 30, fontTitle)
-	progressBox = label(mainWin, "Ready - Demo Target dabao, phir Inspect", 990, 48, 350, 44, fontSmall)
-	logBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 990, 100, 355, 560, idLog, fontSmall)
-	label(mainWin, "Autosave har 10s\nData: Documents\\SK Thunder\nCtrl+K = command palette", 990, 672, 350, 60, fontSmall)
 
+	// Top bar (binding image): SK Thunder | Projects > sample-app > build\release, Ctrl+K
+	label(mainWin, "⚡  SK Thunder", 18, 10, 170, 26, fontMain, colText, brushBg)
+	label(mainWin, "|   Projects   >   sample-app   >   build\\release", 195, 10, 390, 26, fontSmall, colMuted, brushBg)
+	edPalette = edit(mainWin, "", 610, 8, 430, 30, idPalette)
+	label(mainWin, "Command palette...", 625, 13, 220, 20, fontSmall, colMuted, brushEdit)
+	label(mainWin, "Ctrl  K", 965, 13, 60, 20, fontSmall, colMuted, brushEdit)
+
+	// Sidebar grouped: Analysis / Build / Verify / Keep, Settings neeche alag.
+	y := 58
+	navIndex := 0
+	for _, g := range thunder.SidebarGroups() {
+		label(mainWin, strings.ToUpper(g.Group), 18, y, 200, 22, fontSmall, colMuted, brushBg)
+		y += 26
+		for _, m := range g.Modules {
+			kind := "nav"
+			if m == "Inspector" {
+				kind = "navsel"
+			}
+			hw := button(mainWin, m, 12, y, 228, 38, idNavBase+navIndex, kind)
+			navButtons = append(navButtons, hw)
+			navIndex++
+			y += 42
+		}
+		y += 14
+	}
+	button(mainWin, "⚙  Settings", 12, 742, 228, 40, idSettingsBtn, "nav")
+	label(mainWin, "SK   Sajid Ali Khan Baloch", 18, 800, 228, 24, fontMain, colText, brushBg)
+	label(mainWin, "      CW ProbFixer · 03000241525", 18, 826, 228, 22, fontSmall, colMuted, brushBg)
+
+	// Center header: title, subtitle, ? drawer, Export secondary, ek primary.
+	titleLabel = label(mainWin, "Inspector", 262, 54, 300, 34, fontTitle, colText, brushBg)
+	subtitleLabel = label(mainWin, subtitleText("Inspector"), 262, 90, 430, 22, fontSmall, colMuted, brushBg)
+	button(mainWin, "?", 916, 58, 42, 38, idGuideBtn, "secondary")
+	button(mainWin, "⇩  Export  ▾", 966, 58, 112, 38, idExportBtn, "secondary")
+	primaryBtn = button(mainWin, primaryText("Inspector"), 1438, 58, 132, 38, idPrimaryBtn, "primary")
+
+	// Empty state: file na ho to PE file kholo panel, dummy data uske baad.
+	emptyGroup = append(emptyGroup,
+		panelLabel(mainWin, "", 262, 126, 818, 300, fontMain),
+		label(mainWin, "PE file kholo", 542, 196, 260, 38, fontTitle, colText, brushPanel),
+		label(mainWin, "Abhi koi file nahi khuli. P1 UI shell hai — dummy data dikhega,\nkoi parsing nahi hogi.", 442, 244, 470, 48, fontMain, colMuted, brushPanel),
+		button(mainWin, "PE file kholo", 576, 318, 190, 44, idOpenPEBtn, "primary"),
+		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
+		label(mainWin, "Risk Score", 1112, 142, 200, 28, fontMain, colText, brushPanel),
+		label(mainWin, "—  / 100", 1360, 150, 180, 44, fontBig, colMuted, brushPanel),
+		label(mainWin, "File khulne ke baad dummy score aayega.", 1112, 220, 420, 24, fontSmall, colMuted, brushPanel),
+	)
+
+	// Dummy Inspector center (binding columns/labels wahi).
+	dummyGroup = append(dummyGroup,
+		panelLabel(mainWin, "", 262, 126, 818, 118, fontMain),
+		label(mainWin, "PE", 282, 142, 52, 52, fontTitle, colAccent, brushPanel),
+		panelLabel(mainWin, "sample-app.exe   PE32+   Go binary", 350, 140, 430, 26, fontMain),
+		mutedLabel(mainWin, `C:\Users\SK\Projects\sample-app\build\release\sample-app.exe`, 350, 170, 520, 22),
+		mutedLabel(mainWin, "Size", 820, 140, 70, 20), panelLabel(mainWin, "8.42 MB", 820, 162, 90, 22, fontMain),
+		mutedLabel(mainWin, "Arch", 916, 140, 60, 20), panelLabel(mainWin, "x64", 916, 162, 60, 22, fontMain),
+		mutedLabel(mainWin, "Subsystem", 982, 140, 90, 20), panelLabel(mainWin, "Console", 982, 162, 90, 22, fontMain),
+		mutedLabel(mainWin, "#  SHA-256  a3f7c91e  4b2d8e06  71c0a9f3  9d4e52b1  6f08c2a7  e1b3945d", 282, 206, 560, 22),
+		mutedLabel(mainWin, "Entry point  0x00012A40", 860, 206, 190, 22),
+		mutedLabel(mainWin, "Image base  0x140000000", 860, 224, 200, 22),
+		// Sections table: raw aur virtual size alag columns, har row entropy bar.
+		panelLabel(mainWin, "", 262, 256, 818, 150, fontMain),
+		panelLabel(mainWin, "Sections", 282, 266, 160, 26, fontMain),
+		mutedLabel(mainWin, "3 sections  •  8.42 MB", 900, 268, 160, 22),
+		mutedLabel(mainWin, "NAME", 282, 298, 110, 20),
+		mutedLabel(mainWin, "VIRTUAL SIZE", 430, 298, 110, 20),
+		mutedLabel(mainWin, "RAW SIZE", 552, 298, 90, 20),
+		mutedLabel(mainWin, "ENTROPY", 652, 298, 180, 20),
+		mutedLabel(mainWin, "CHARACTERISTICS", 858, 298, 200, 20),
+	)
+	for i, s := range thunder.DummySections {
+		row := fmt.Sprintf("%-10s %-13s %-10s %s %.2f   %s", s.Name, s.VirtualSize, s.RawSize, thunder.EntropyBarText(s.Entropy), s.Entropy, s.Characteristics)
+		hw := button(mainWin, row, 282, 322+i*26, 778, 24, idSectionBase+i, "row")
+		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
+		dummyGroup = append(dummyGroup, hw)
+	}
+	dummyGroup = append(dummyGroup,
+		// Imports grouped by DLL.
+		panelLabel(mainWin, "", 262, 418, 818, 196, fontMain),
+		panelLabel(mainWin, "Imports", 282, 428, 140, 26, fontMain),
+		mutedLabel(mainWin, "4 DLLs  •  87 functions", 900, 430, 160, 22),
+		panelLabel(mainWin, "▾   KERNEL32.dll", 282, 462, 260, 24, fontMain),
+		mutedLabel(mainWin, "32 functions", 950, 462, 110, 22),
+		mutedLabel(mainWin, "CreateFileW        ReadFile           WriteFile          CloseHandle", 330, 490, 650, 22),
+		mutedLabel(mainWin, "VirtualAlloc       VirtualProtect     GetProcAddress     LoadLibraryW    + 24 more", 330, 514, 700, 22),
+		panelLabel(mainWin, "›   ntdll.dll", 282, 544, 240, 22, fontMain), mutedLabel(mainWin, "18 functions", 950, 544, 110, 22),
+		panelLabel(mainWin, "›   USER32.dll", 282, 568, 240, 22, fontMain), mutedLabel(mainWin, "9 functions", 950, 568, 110, 22),
+		panelLabel(mainWin, "›   ADVAPI32.dll", 282, 592, 240, 22, fontMain), mutedLabel(mainWin, "6 functions", 950, 592, 110, 22),
+		// Strings table.
+		panelLabel(mainWin, "", 262, 626, 818, 252, fontMain),
+		panelLabel(mainWin, "Strings", 282, 636, 100, 26, fontMain),
+		mutedLabel(mainWin, "1,284 found", 370, 640, 100, 22),
+	)
+	edFilter = edit(mainWin, "", 800, 634, 240, 28, idFilter)
+	dummyGroup = append(dummyGroup, edFilter,
+		label(mainWin, "Filter strings...", 812, 639, 160, 20, fontSmall, colMuted, brushEdit),
+		mutedLabel(mainWin, "ADDRESS", 282, 670, 110, 20),
+		mutedLabel(mainWin, "STRING", 410, 670, 300, 20),
+		mutedLabel(mainWin, "TYPE", 850, 670, 80, 20),
+		mutedLabel(mainWin, "LENGTH", 970, 670, 80, 20),
+	)
+	for i, s := range thunder.DummyStrings {
+		row := fmt.Sprintf("%-14s %-58s %-10s %d", s.Address, s.Value, s.Type, s.Length)
+		hw := button(mainWin, row, 282, 694+i*24, 778, 22, idStringBase+i, "row")
+		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
+		dummyGroup = append(dummyGroup, hw)
+	}
+	dummyGroup = append(dummyGroup,
+		mutedLabel(mainWin, "Showing 6 of 1,284", 282, 842, 180, 22),
+		button(mainWin, "Copy", 760, 838, 90, 30, idCopyString, "secondary"),
+		button(mainWin, "Send to AOB", 862, 838, 130, 30, idSendAOB, "secondary"),
+		label(mainWin, "View all strings  ›", 1000, 842, 70, 22, fontSmall, colAccent, brushPanel),
+	)
+
+	// Right pane: Risk Score (rang score se), Compiler Signature, TLS Callbacks.
+	total := thunder.RiskTotal(thunder.DummyRiskBreakdown)
+	riskCol := colGreen
+	if thunder.RiskColor(total) == "amber" {
+		riskCol = colAmber
+	} else if thunder.RiskColor(total) == "red" {
+		riskCol = colRed
+	}
+	dummyGroup = append(dummyGroup,
+		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
+		panelLabel(mainWin, "Risk Score", 1112, 140, 180, 28, fontMain),
+		label(mainWin, fmt.Sprint(total), 1390, 132, 80, 54, fontBig, colText, brushPanel),
+		mutedLabel(mainWin, "/ 100", 1472, 158, 60, 24),
+		label(mainWin, thunder.RiskLabel(total)+"  ●", 1400, 190, 140, 24, fontMain, riskCol, brushPanel),
+	)
+	for i, r := range thunder.DummyRiskBreakdown {
+		y := 232 + i*28
+		bar := strings.Repeat("█", r.Points*2) + strings.Repeat("░", 24-r.Points*2)
+		dummyGroup = append(dummyGroup,
+			mutedLabel(mainWin, r.Label, 1112, y, 190, 22),
+			label(mainWin, bar, 1310, y, 200, 22, fontMono, colAccent, brushPanel),
+			panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 22, fontMain),
+		)
+	}
+	dummyGroup = append(dummyGroup,
+		mutedLabel(mainWin, "Score is heuristic. For triage only.  ⓘ", 1112, 402, 320, 22),
+		panelLabel(mainWin, "", 1092, 438, 478, 190, fontMain),
+		panelLabel(mainWin, "Compiler Signature", 1112, 450, 240, 26, fontMain),
+		label(mainWin, "Detected  ✓", 1430, 450, 120, 24, fontSmall, colAccent, brushPanel),
+		label(mainWin, "go", 1112, 492, 52, 44, fontTitle, colAccent, brushPanel),
+		panelLabel(mainWin, "Go", 1180, 490, 120, 28, fontMain),
+		mutedLabel(mainWin, "Go 1.22.5  •  gc", 1180, 520, 180, 22),
+		mutedLabel(mainWin, "Confidence", 1440, 490, 110, 20),
+		panelLabel(mainWin, "98%", 1460, 512, 80, 30, fontTitle),
+		mutedLabel(mainWin, "Runtime", 1112, 562, 100, 20), panelLabel(mainWin, "runtime.main", 1112, 584, 140, 22, fontMain),
+		mutedLabel(mainWin, "OS", 1280, 562, 80, 20), panelLabel(mainWin, "windows/amd64", 1280, 584, 150, 22, fontMain),
+		mutedLabel(mainWin, "Build ID", 1450, 562, 100, 20), panelLabel(mainWin, "-buildid=...p7Xk9q2", 1430, 584, 130, 22, fontSmall),
+		panelLabel(mainWin, "", 1092, 640, 478, 150, fontMain),
+		panelLabel(mainWin, "TLS Callbacks", 1112, 652, 220, 26, fontMain),
+		mutedLabel(mainWin, "1 found", 1480, 654, 70, 22),
+		label(mainWin, "</>  0x0001B2C0", 1112, 692, 240, 26, fontMono, colText, brushPanel),
+		mutedLabel(mainWin, "RVA  •  .rdata", 1160, 720, 160, 22),
+		label(mainWin, "Present", 1460, 696, 90, 28, fontMain, colAccent, brushPanel),
+		mutedLabel(mainWin, "TLS callbacks run before the entry point. Review before dynamic analysis.", 1112, 752, 440, 22),
+	)
+
+	// Disasm pane (section row click yahan offset par lata hai).
+	disasmTitle = panelLabel(mainWin, "Disasm — .text  @  0x00000400", 282, 140, 560, 28, fontMain)
+	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 300, 30, 0)
+	disasmBox = control(mainWin, "EDIT", "Section row par click karo, Disasm us offset par khulega.\n\nDummy data — koi parsing nahi.", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 230, 778, 420, 0, fontMono)
+	disasmGroup = []uintptr{
+		panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), disasmTitle,
+		mutedLabel(mainWin, "AOB pattern", 600, 186, 110, 22), edAOB, disasmBox,
+	}
+	// Baqi panes: wahi layout, dummy table, ek primary header button.
+	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
+	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
+	otherGroup = []uintptr{panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), otherTitle, otherBox}
+
+	// Status bar: autosave, checkpoint, undo depth, scope line.
+	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
+	readyLabel = label(mainWin, "v1.2   ●  Ready", 1410, 916, 160, 26, fontSmall, colMuted, brushBg)
+
+	setPane("Inspector")
 	procSetTimer.Call(mainWin, 1, 250, 0)
 	procShowWindow.Call(mainWin, 3) // SW_MAXIMIZE
 	procUpdateWindow.Call(mainWin)
-	queueLog("SK Thunder tayyar hai. Pehla test: Demo Target dabao, phir Inspect PE — apni hi exe ki report aayegi.")
-	queueLog("Build ke liye project folder + command likho. Data folder: " + app.DataDir)
 	var m msg
 	for {
 		r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if r == 0 {
 			break
 		}
-		// Ctrl+K command palette
-		if m.message == 0x0100 && m.wParam == 'K' { // WM_KEYDOWN
-			ks, _, _ := procGetKeyState.Call(0x11) // VK_CONTROL
+		if m.message == 0x0100 && m.wParam == 'K' {
+			ks, _, _ := procGetKeyState.Call(0x11)
 			if int16(ks) < 0 {
 				runPalette()
 				continue

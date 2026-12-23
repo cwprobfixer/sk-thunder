@@ -1,4 +1,4 @@
-// Package thunder — SK Thunder by Sajid Khan v1.1 core.
+// Package thunder — SK Thunder by Sajid Khan v1.2 core.
 //
 // Scope line (sab se ahem): ye workbench sirf Sajid ki APNI binaries aur
 // projects parhne, build karne, chala kar test karne aur report nikalne ke
@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	Version   = "1.1"
+	Version   = "1.2"
 	Founder   = "Sajid Ali Khan Baloch"
 	WhatsApp  = "03000241525"
 	SchemaVer = 1

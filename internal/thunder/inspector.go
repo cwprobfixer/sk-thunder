@@ -184,10 +184,10 @@ func SidebarGroups() []struct {
 		Group   string
 		Modules []string
 	}{
-		{"Analysis", []string{"Inspector", "Disasm / AOB", "Field Guide"}},
-		{"Build", []string{"Build Runner", "Advisor", "Packs"}},
-		{"Verify", []string{"Test Deck", "Storm Core", "Report"}},
-		{"Keep", []string{"Vault", "Handoff", "Role Split"}},
+		{"Analysis", []string{"Inspector", "Disasm", "Strings"}},
+		{"Build", []string{"Build Runner"}},
+		{"Verify", []string{"Test Deck", "Report"}},
+		{"Keep", []string{"Vault", "Handoff", "Packs"}},
 	}
 }
 
@@ -195,10 +195,10 @@ func SidebarGroups() []struct {
 func (a *App) StatusLine() string {
 	auto := "off"
 	if a.WS.Flags["autosave"] {
-		auto = "har 10s"
+		auto = "On"
 	}
-	return fmt.Sprintf("Autosave: %s · Undo depth: %d/50 · Builds: %d · Tests: %d · Scope: sirf apni binaries — koi hook/patch/inject nahi",
-		auto, len(a.WS.Undo), len(a.WS.BuildHistory), len(a.WS.TestHistory))
+	return fmt.Sprintf("Autosave %s    Checkpoint    Undo Depth %d    Scope: Own projects only",
+		auto, len(a.WS.Undo))
 }
 
 // ---------- Safe auto-update check (checksum + manifest, confirm lazmi) ----------
