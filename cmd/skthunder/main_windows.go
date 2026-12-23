@@ -65,6 +65,8 @@ var (
 	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
 	procRtlMoveMemory    = kernel32.NewProc("RtlMoveMemory")
 	procInvalidateRect   = user32.NewProc("InvalidateRect")
+	procEnableWindow     = user32.NewProc("EnableWindow")
+	procFrameRect        = user32.NewProc("FrameRect")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 )
 
@@ -391,8 +393,10 @@ func setPane(pane string) {
 	if primaryBtn != 0 {
 		if isInspector && !loaded {
 			buttonKind[primaryBtn] = "secondary"
+			procEnableWindow.Call(primaryBtn, 0)
 		} else {
 			buttonKind[primaryBtn] = "primary"
+			procEnableWindow.Call(primaryBtn, 1)
 		}
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
@@ -524,7 +528,13 @@ type openFileName struct {
 
 func openPEDialog() string {
 	buf := make([]uint16, 32768)
-	filter, _ := syscall.UTF16FromString("PE files (*.exe;*.dll;*.bin)\x00*.exe;*.dll;*.bin\x00All files\x00*.*\x00\x00")
+	// UTF16FromString embedded NUL reject karta hai, is liye filter haath se
+	// encode karo warna khaali slice par &filter[0] panic karke app band kar deta hai.
+	filterText := "PE files (*.exe;*.dll;*.bin)\x00*.exe;*.dll;*.bin\x00All files\x00*.*\x00\x00"
+	filter := make([]uint16, 0, len(filterText))
+	for _, r := range filterText {
+		filter = append(filter, uint16(r))
+	}
 	ofn := openFileName{
 		lStructSize: uint32(unsafe.Sizeof(openFileName{})),
 		hwndOwner:   mainWin,
@@ -692,9 +702,14 @@ func drawButton(di *drawItem) {
 		brush = brushPanel
 		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
 	case "secondary":
-		brush = brushPan2
+		// Secondary border-only hai, bhara hua nahi — taake ek hi primary nazar aaye.
+		brush = brushBg
+		textCol = colMuted
 	}
 	procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&di.rcItem)), brush)
+	if kind == "secondary" {
+		procFrameRect.Call(di.hDC, uintptr(unsafe.Pointer(&di.rcItem)), brushPan2)
+	}
 	procSetTextColor.Call(di.hDC, textCol)
 	procSetBkMode.Call(di.hDC, 1)
 	text := getText(di.hwndItem)
@@ -848,7 +863,7 @@ func main() {
 	emptyGroup = append(emptyGroup,
 		panelLabel(mainWin, "", 262, 126, 818, 300, fontMain),
 		label(mainWin, "PE file kholo", 542, 196, 260, 38, fontTitle, colText, brushPanel),
-		label(mainWin, "Abhi koi file nahi khuli. P1 UI shell hai — dummy data dikhega,\nkoi parsing nahi hogi.", 442, 244, 470, 48, fontMain, colMuted, brushPanel),
+		label(mainWin, "PE file kholo — bina -parse dummy data,\n-parse ke sath asli parsing.", 442, 244, 470, 48, fontMain, colMuted, brushPanel),
 		button(mainWin, "PE file kholo", 576, 318, 190, 44, idOpenPEBtn, "primary"),
 		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
 		label(mainWin, "Risk Score", 1112, 142, 200, 28, fontMain, colText, brushPanel),
