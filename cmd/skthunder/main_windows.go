@@ -211,6 +211,13 @@ func label(parent uintptr, text string, x, y, w, h int, font uintptr, color, bru
 func panelLabel(parent uintptr, text string, x, y, w, h int, font uintptr) uintptr {
 	return label(parent, text, x, y, w, h, font, colText, brushPanel)
 }
+func labelNoWrap(parent uintptr, text string, x, y, w, h int) uintptr {
+	// SS_LEFTNOWORDWRAP 0x0C: lamba label agli row par nahi chadhta.
+	hw := control(parent, "STATIC", text, 0x0C, x, y, w, h, 0, fontSmall)
+	labelColor[hw] = colMuted
+	labelBrush[hw] = brushPanel
+	return hw
+}
 func mutedLabel(parent uintptr, text string, x, y, w, h int) uintptr {
 	return label(parent, text, x, y, w, h, fontSmall, colMuted, brushPanel)
 }
@@ -358,6 +365,9 @@ func subtitleText(pane string) string {
 	case "Disasm":
 		return "Disasm  •  Dummy offset view  •  Read-only"
 	case "Strings":
+		if parseMode && parsed != nil {
+			return fmt.Sprintf("Strings  •  %d strings  •  Copy / Send to AOB", len(parsed.Strings))
+		}
 		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
 	case "Settings":
 		return "Settings  •  Feature flags  •  Local only"
@@ -615,11 +625,11 @@ func applyParsed(info *thunder.PEInfo) {
 		if i < len(info.RiskBreakdown) {
 			r := info.RiskBreakdown[i]
 			setText(lbl, r.Category)
-			n := r.Points
-			if n > 24 {
-				n = 24
+			n := r.Points / 2
+			if n > 12 {
+				n = 12
 			}
-			setText(bar, strings.Repeat("█", n)+strings.Repeat("░", 24-n))
+			setText(bar, strings.Repeat("█", n)+strings.Repeat("░", 12-n))
 			setText(pts, fmt.Sprint(r.Points))
 		} else {
 			setText(lbl, "")
@@ -979,11 +989,15 @@ func main() {
 		}(),
 	)
 	for i, r := range thunder.DummyRiskBreakdown {
-		y := 232 + i*28
-		bar := strings.Repeat("█", r.Points*2) + strings.Repeat("░", 24-r.Points*2)
-		rowLbl := mutedLabel(mainWin, r.Label, 1112, y, 190, 22)
-		barLbl := label(mainWin, bar, 1310, y, 200, 22, fontMono, colAccent, brushPanel)
-		ptsLbl := panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 22, fontMain)
+		y := 232 + i*26
+		n := r.Points
+		if n > 12 {
+			n = 12
+		}
+		bar := strings.Repeat("█", n) + strings.Repeat("░", 12-n)
+		rowLbl := labelNoWrap(mainWin, r.Label, 1112, y, 300, 26)
+		barLbl := label(mainWin, bar, 1420, y, 105, 26, fontMono, colAccent, brushPan2)
+		ptsLbl := panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 26, fontMain)
 		riskRows = append(riskRows, rowLbl, barLbl, ptsLbl)
 		dummyGroup = append(dummyGroup, rowLbl, barLbl, ptsLbl)
 	}

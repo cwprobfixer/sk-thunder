@@ -590,7 +590,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	}
 	if len(info.Suspicious) > 0 {
 		// Ek aggregate row, function ke naam label/detail dono me.
-		addRisk("Suspicious: "+strings.Join(info.Suspicious, ", "), 5*len(info.Suspicious),
+		addRisk(fmt.Sprintf("Suspicious imports (%d): %s", len(info.Suspicious), strings.Join(info.Suspicious, ", ")), 5*len(info.Suspicious),
 			strings.Join(info.Suspicious, ", "))
 	}
 	if info.CertSize == 0 {
