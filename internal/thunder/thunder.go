@@ -1,4 +1,4 @@
-// Package thunder — SK Thunder by Sajid Khan v1.2 core.
+// Package thunder — SK Thunder by Sajid Khan v1.3 core.
 //
 // Scope line (sab se ahem): ye workbench sirf Sajid ki APNI binaries aur
 // projects parhne, build karne, chala kar test karne aur report nikalne ke
@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	Version   = "1.2"
+	Version   = "1.3"
 	Founder   = "Sajid Ali Khan Baloch"
 	WhatsApp  = "03000241525"
 	SchemaVer = 1
@@ -298,6 +298,8 @@ type PEInfo struct {
 	RiskScore       int                 `json:"riskScore"`
 	RiskReasons     []string            `json:"riskReasons"`
 	RiskBreakdown   []RiskItem          `json:"riskBreakdown"`
+	Strings         []FoundString       `json:"strings,omitempty"`
+	Data            []byte              `json:"-"`
 }
 
 type RiskItem struct {
@@ -342,7 +344,7 @@ func Inspect(path string) (*PEInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePE(strings.TrimSpace(path), data)
+	return parsePEFile(strings.TrimSpace(path), data)
 }
 
 // parsePE sirf bytes parhta hai — koi process attach nahi, file badli nahi jati.
@@ -607,9 +609,8 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	if !info.HasDebug {
 		addRisk("Symbols", 5, "Debug/PDB directory nahi — symbols nahi milenge")
 	}
-	if score > 100 {
-		score = 100
-	}
+	// Cap 100, breakdown ka jod total ke barabar (ADR 0002).
+	info.RiskBreakdown, score = CapRiskBreakdown(info.RiskBreakdown, 100)
 	info.RiskScore = score
 	if len(info.RiskReasons) == 0 {
 		info.RiskReasons = append(info.RiskReasons, "Koi khaas risk nahi mila")

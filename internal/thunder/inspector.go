@@ -145,7 +145,7 @@ func (a *App) InspectWithProgress(path string, progress func(int, string)) (*PEI
 	if progress != nil {
 		progress(100, "Parse kar raha hai (headers/sections/imports/risk)")
 	}
-	info, err := parsePE(path, buf.Bytes())
+	info, err := parsePEFile(path, buf.Bytes())
 	if err == nil {
 		a.Journal("inspect", path)
 	}

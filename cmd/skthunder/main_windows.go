@@ -1,6 +1,6 @@
 //go:build windows
 
-// SK Thunder by Sajid Khan v1.2 — P1 UI shell, hardcoded dummy data.
+// SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
 // Scope: sirf apni app. Is phase me koi parsing nahi, koi hook/patch/inject nahi.
 // Layout dono binding images jaisa: grouped sidebar, center Inspector,
@@ -8,6 +8,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,6 +65,7 @@ var (
 	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
 	procRtlMoveMemory    = kernel32.NewProc("RtlMoveMemory")
 	procInvalidateRect   = user32.NewProc("InvalidateRect")
+	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 )
 
 const (
@@ -306,6 +308,19 @@ var (
 	disasmGroup   []uintptr
 	otherGroup    []uintptr
 	navButtons    []uintptr
+	parseMode     bool
+	parsed        *thunder.PEInfo
+	parsedStrings []thunder.FoundString
+	sectionRows   []uintptr
+	stringRows    []uintptr
+	riskRows      []uintptr
+	riskTotalLbl  uintptr
+	fileTitleLbl  uintptr
+	filePathLbl   uintptr
+	importsLbl    uintptr
+	parseCancel   context.CancelFunc
+	parseDone     <-chan thunder.InspectResult
+	parseProg     <-chan int
 )
 
 func primaryText(pane string) string {
@@ -381,7 +396,7 @@ func setPane(pane string) {
 		}
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
-	setText(readyLabel, "v1.2   ●  Ready")
+	setText(readyLabel, "v1.3   ●  Ready")
 }
 
 func dummyPaneText(pane string) string {
@@ -415,6 +430,14 @@ func onCommand(id int) {
 	case id >= idNavBase && id < idNavBase+len(modules):
 		setPane(modules[id-idNavBase])
 	case id >= idSectionBase && id < idSectionBase+len(thunder.DummySections):
+		if parseMode && parsed != nil && id-idSectionBase < len(parsed.Sections) {
+			sec := parsed.Sections[id-idSectionBase]
+			setPane("Disasm")
+			setText(disasmTitle, fmt.Sprintf("Disasm — %s  @  0x%08X", sec.Name, sec.RawPtr))
+			setText(disasmBox, thunder.BytePreview(parsed.Data, int(sec.RawPtr), 256)+
+				"\n\nOffset + byte preview hai, asal Disasm P3 me aayega. Read-only.")
+			return
+		}
 		s := thunder.DummySections[id-idSectionBase]
 		setPane("Disasm")
 		setText(disasmTitle, "Disasm — "+s.Name+"  @  "+s.Offset)
@@ -422,26 +445,39 @@ func onCommand(id int) {
 			s.Offset, s.Offset, s.Offset, s.Offset, 0x401200))
 	case id >= idStringBase && id < idStringBase+len(thunder.DummyStrings):
 		selectedStr = id - idStringBase
-		setText(readyLabel, "v1.2   ●  String selected: "+thunder.DummyStrings[selectedStr].Value)
+		setText(readyLabel, "v1.3   ●  String selected: "+selectedStringValue())
 	case id == idOpenPEBtn:
-		loadDummy()
+		if parseMode {
+			startParse()
+		} else {
+			loadDummy()
+		}
 	case id == idPrimaryBtn:
 		switch currentPane {
 		case "Inspector":
-			loadDummy()
+			if parseMode {
+				if parseDone != nil && parseCancel != nil {
+					parseCancel()
+					setText(readyLabel, "v1.3   ●  Parse cancel kar diya")
+				} else {
+					startParse()
+				}
+			} else {
+				loadDummy()
+			}
 		case "Strings":
-			copyToClipboard(thunder.DummyStrings[selectedStr].Value)
-			setText(readyLabel, "v1.2   ●  String copy ho gayi")
+			copyToClipboard(selectedStringValue())
+			setText(readyLabel, "v1.3   ●  String copy ho gayi")
 		case "Disasm":
-			setText(readyLabel, "v1.2   ●  AOB dummy search: "+getText(edAOB))
+			setText(readyLabel, "v1.3   ●  AOB dummy search: "+getText(edAOB))
 		default:
-			setText(readyLabel, "v1.2   ●  "+primaryText(currentPane)+" (dummy)")
+			setText(readyLabel, "v1.3   ●  "+primaryText(currentPane)+" (dummy)")
 		}
 	case id == idCopyString:
-		copyToClipboard(thunder.DummyStrings[selectedStr].Value)
-		setText(readyLabel, "v1.2   ●  String copy ho gayi")
+		copyToClipboard(selectedStringValue())
+		setText(readyLabel, "v1.3   ●  String copy ho gayi")
 	case id == idSendAOB:
-		pattern := thunder.StringToAOB(thunder.DummyStrings[selectedStr].Value)
+		pattern := thunder.StringToAOB(selectedStringValue())
 		setPane("Disasm")
 		setText(edAOB, pattern)
 		setText(disasmTitle, "Disasm — AOB from string")
@@ -449,12 +485,174 @@ func onCommand(id int) {
 	case id == idGuideBtn:
 		openGuide()
 	case id == idExportBtn:
-		setText(readyLabel, "v1.2   ●  Export dummy hai, asal report baad me")
+		setText(readyLabel, "v1.3   ●  Export dummy hai, asal report baad me")
 	case id == idSettingsBtn:
 		setPane("Settings")
 	case id == idGuideClose:
 		procDestroyWindow.Call(guideWin)
 		guideWin = 0
+	}
+}
+
+// P2: -parse flag on ho to asal file dialog + worker parsing. Off ho to
+// P1 dummy hi chalta hai. Layout/colors/panes wahi hain.
+type openFileName struct {
+	lStructSize       uint32
+	hwndOwner         uintptr
+	hInstance         uintptr
+	lpstrFilter       *uint16
+	lpstrCustomFilter *uint16
+	nMaxCustFilter    uint32
+	nFilterIndex      uint32
+	lpstrFile         *uint16
+	nMaxFile          uint32
+	lpstrFileTitle    *uint16
+	nMaxFileTitle     uint32
+	lpstrInitialDir   *uint16
+	lpstrTitle        *uint16
+	flags             uint32
+	nFileOffset       uint16
+	nFileExtension    uint16
+	lpstrDefExt       *uint16
+	lCustData         uintptr
+	lpfnHook          uintptr
+	lpTemplateName    *uint16
+	pvReserved        uintptr
+	dwReserved        uint32
+	flagsEx           uint32
+}
+
+func openPEDialog() string {
+	buf := make([]uint16, 32768)
+	filter, _ := syscall.UTF16FromString("PE files (*.exe;*.dll;*.bin)\x00*.exe;*.dll;*.bin\x00All files\x00*.*\x00\x00")
+	ofn := openFileName{
+		lStructSize: uint32(unsafe.Sizeof(openFileName{})),
+		hwndOwner:   mainWin,
+		lpstrFilter: &filter[0],
+		lpstrFile:   &buf[0],
+		nMaxFile:    uint32(len(buf)),
+		lpstrTitle:  utf16("PE file kholo — sirf apni file, sirf parhna hai"),
+		flags:       0x00001000 | 0x00000800, // OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST
+	}
+	r, _, _ := procGetOpenFileNameW.Call(uintptr(unsafe.Pointer(&ofn)))
+	if r == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
+func startParse() {
+	path := openPEDialog()
+	if path == "" {
+		return
+	}
+	if parseCancel != nil {
+		parseCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	parseCancel = cancel
+	parseProg, parseDone = thunder.InspectAsync(ctx, path)
+	setText(readyLabel, "v1.3   ●  Parse ho raha hai... (Cancel: dobara Inspect)")
+}
+
+func humanSize(n int64) string {
+	if n >= 1024*1024 {
+		return fmt.Sprintf("%.2f MB", float64(n)/1024/1024)
+	}
+	if n >= 1024 {
+		return fmt.Sprintf("%.0f KB", float64(n)/1024)
+	}
+	return fmt.Sprintf("%d B", n)
+}
+
+func applyParsed(info *thunder.PEInfo) {
+	parsed = info
+	loaded = true
+	parsedStrings = info.Strings
+	setText(fileTitleLbl, filepath.Base(info.Path)+"   "+map[bool]string{true: "PE32+", false: "PE32"}[info.Is64]+"   "+info.Compiler)
+	setText(filePathLbl, info.Path)
+	for i, hw := range sectionRows {
+		if i < len(info.Sections) {
+			sec := info.Sections[i]
+			setText(hw, fmt.Sprintf("%-10s %-13s %-10s %s %.2f   %s", sec.Name,
+				humanSize(int64(sec.VirtualSz)), humanSize(int64(sec.RawSz)),
+				thunder.EntropyBarText(sec.Entropy), sec.Entropy, thunder.SectionFlagsText(sec.Chars)))
+		} else {
+			setText(hw, "")
+		}
+	}
+	applyStringRows(parsedStrings)
+	setText(riskTotalLbl, fmt.Sprint(info.RiskScore))
+	for i := 0; i < 6; i++ {
+		lbl, bar, pts := riskRows[i*3], riskRows[i*3+1], riskRows[i*3+2]
+		if i < len(info.RiskBreakdown) {
+			r := info.RiskBreakdown[i]
+			setText(lbl, r.Category)
+			n := r.Points
+			if n > 24 {
+				n = 24
+			}
+			setText(bar, strings.Repeat("█", n)+strings.Repeat("░", 24-n))
+			setText(pts, fmt.Sprint(r.Points))
+		} else {
+			setText(lbl, "")
+			setText(bar, "")
+			setText(pts, "")
+		}
+	}
+	setPane("Inspector")
+	setText(readyLabel, fmt.Sprintf("v1.3   ●  Parse ho gaya: %s, risk %d/100 (%s), %d sections, %d DLL imports, TLS %d",
+		filepath.Base(info.Path), info.RiskScore, thunder.RiskLabel(info.RiskScore),
+		len(info.Sections), len(info.Imports), len(info.TLSCallbacks)))
+}
+
+func applyStringRows(list []thunder.FoundString) {
+	parsedStrings = list
+	for i, hw := range stringRows {
+		if i < len(list) {
+			st := list[i]
+			v := st.Value
+			if len(v) > 58 {
+				v = v[:58]
+			}
+			setText(hw, fmt.Sprintf("0x%08X     %-58s %-10s %d", st.Offset, v, st.Type, st.Length))
+		} else {
+			setText(hw, "")
+		}
+	}
+}
+
+func selectedStringValue() string {
+	if parseMode && parsed != nil && selectedStr < len(parsedStrings) {
+		return parsedStrings[selectedStr].Value
+	}
+	return thunder.DummyStrings[selectedStr].Value
+}
+
+func pollParse() {
+	if parseDone == nil {
+		return
+	}
+	select {
+	case pct := <-parseProg:
+		setText(readyLabel, fmt.Sprintf("v1.3   ●  Parse ho raha hai %d%%", pct))
+	default:
+	}
+	select {
+	case res := <-parseDone:
+		parseDone = nil
+		if parseCancel != nil {
+			parseCancel()
+			parseCancel = nil
+		}
+		if res.Err != nil {
+			// Error panel: app zinda rehti hai, dummy/empty state wahi.
+			setText(readyLabel, "v1.3   ●  Parse error — file kharab/truncated lagti hai")
+			msgBox(mainWin, "Inspector — parse error", "Ye file parse nahi hui, app band nahi hogi.\n\n"+res.Err.Error())
+			return
+		}
+		applyParsed(res.Info)
+	default:
 	}
 }
 
@@ -471,7 +669,7 @@ func runPalette() {
 		return
 	}
 	procSetFocus.Call(edPalette)
-	setText(readyLabel, "v1.2   ●  Command palette: inspector / disasm / strings / build / report")
+	setText(readyLabel, "v1.3   ●  Command palette: inspector / disasm / strings / build / report")
 }
 
 func drawButton(di *drawItem) {
@@ -510,6 +708,13 @@ func drawButton(di *drawItem) {
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wmCommand:
+		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
+		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
+			if parseMode && parsed != nil {
+				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilter)))
+			}
+			return 0
+		}
 		onCommand(int(wParam & 0xffff))
 		return 0
 	case wmDrawItem:
@@ -517,6 +722,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		return 1
 	case wmTimer:
 		tickCount++
+		pollParse()
 		if statusLabel != 0 && app != nil {
 			setText(statusLabel, app.StatusLine())
 		}
@@ -576,6 +782,7 @@ func main() {
 			return
 		}
 	}
+	parseMode = thunder.ParseEnabled(os.Args[1:])
 	var err error
 	app, err = thunder.Open()
 	if err != nil {
@@ -595,7 +802,7 @@ func main() {
 	fontBig = makeFont(42, true, "Segoe UI")
 	registerClass("SKThunderMain")
 	registerClass("SKThunderGuide")
-	mainWin = createWindow("SKThunderMain", "SK Thunder by Sajid Khan v1.2 - CW ProbFixer", wsOverlappedWindow, 20, 20, 1600, 960, 0, 0)
+	mainWin = createWindow("SKThunderMain", "SK Thunder by Sajid Khan v1.3 - CW ProbFixer", wsOverlappedWindow, 20, 20, 1600, 960, 0, 0)
 	if mainWin == 0 {
 		msgBox(0, "SK Thunder", "Window nahi bani.")
 		return
@@ -653,8 +860,14 @@ func main() {
 	dummyGroup = append(dummyGroup,
 		panelLabel(mainWin, "", 262, 126, 818, 118, fontMain),
 		label(mainWin, "PE", 282, 142, 52, 52, fontTitle, colAccent, brushPanel),
-		panelLabel(mainWin, "sample-app.exe   PE32+   Go binary", 350, 140, 430, 26, fontMain),
-		mutedLabel(mainWin, `C:\Users\SK\Projects\sample-app\build\release\sample-app.exe`, 350, 170, 520, 22),
+		func() uintptr {
+			fileTitleLbl = panelLabel(mainWin, "sample-app.exe   PE32+   Go binary", 350, 140, 430, 26, fontMain)
+			return fileTitleLbl
+		}(),
+		func() uintptr {
+			filePathLbl = mutedLabel(mainWin, `C:\Users\SK\Projects\sample-app\build\release\sample-app.exe`, 350, 170, 520, 22)
+			return filePathLbl
+		}(),
 		mutedLabel(mainWin, "Size", 820, 140, 70, 20), panelLabel(mainWin, "8.42 MB", 820, 162, 90, 22, fontMain),
 		mutedLabel(mainWin, "Arch", 916, 140, 60, 20), panelLabel(mainWin, "x64", 916, 162, 60, 22, fontMain),
 		mutedLabel(mainWin, "Subsystem", 982, 140, 90, 20), panelLabel(mainWin, "Console", 982, 162, 90, 22, fontMain),
@@ -675,6 +888,7 @@ func main() {
 		row := fmt.Sprintf("%-10s %-13s %-10s %s %.2f   %s", s.Name, s.VirtualSize, s.RawSize, thunder.EntropyBarText(s.Entropy), s.Entropy, s.Characteristics)
 		hw := button(mainWin, row, 282, 322+i*26, 778, 24, idSectionBase+i, "row")
 		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
+		sectionRows = append(sectionRows, hw)
 		dummyGroup = append(dummyGroup, hw)
 	}
 	dummyGroup = append(dummyGroup,
@@ -706,6 +920,7 @@ func main() {
 		row := fmt.Sprintf("%-14s %-58s %-10s %d", s.Address, s.Value, s.Type, s.Length)
 		hw := button(mainWin, row, 282, 694+i*24, 778, 22, idStringBase+i, "row")
 		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
+		stringRows = append(stringRows, hw)
 		dummyGroup = append(dummyGroup, hw)
 	}
 	dummyGroup = append(dummyGroup,
@@ -726,18 +941,21 @@ func main() {
 	dummyGroup = append(dummyGroup,
 		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
 		panelLabel(mainWin, "Risk Score", 1112, 140, 180, 28, fontMain),
-		label(mainWin, fmt.Sprint(total), 1390, 132, 80, 54, fontBig, colText, brushPanel),
+		func() uintptr {
+			riskTotalLbl = label(mainWin, fmt.Sprint(total), 1390, 132, 80, 54, fontBig, colText, brushPanel)
+			return riskTotalLbl
+		}(),
 		mutedLabel(mainWin, "/ 100", 1472, 158, 60, 24),
 		label(mainWin, thunder.RiskLabel(total)+"  ●", 1400, 190, 140, 24, fontMain, riskCol, brushPanel),
 	)
 	for i, r := range thunder.DummyRiskBreakdown {
 		y := 232 + i*28
 		bar := strings.Repeat("█", r.Points*2) + strings.Repeat("░", 24-r.Points*2)
-		dummyGroup = append(dummyGroup,
-			mutedLabel(mainWin, r.Label, 1112, y, 190, 22),
-			label(mainWin, bar, 1310, y, 200, 22, fontMono, colAccent, brushPanel),
-			panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 22, fontMain),
-		)
+		rowLbl := mutedLabel(mainWin, r.Label, 1112, y, 190, 22)
+		barLbl := label(mainWin, bar, 1310, y, 200, 22, fontMono, colAccent, brushPanel)
+		ptsLbl := panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 22, fontMain)
+		riskRows = append(riskRows, rowLbl, barLbl, ptsLbl)
+		dummyGroup = append(dummyGroup, rowLbl, barLbl, ptsLbl)
 	}
 	dummyGroup = append(dummyGroup,
 		mutedLabel(mainWin, "Score is heuristic. For triage only.  ⓘ", 1112, 402, 320, 22),
@@ -776,7 +994,7 @@ func main() {
 
 	// Status bar: autosave, checkpoint, undo depth, scope line.
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
-	readyLabel = label(mainWin, "v1.2   ●  Ready", 1410, 916, 160, 26, fontSmall, colMuted, brushBg)
+	readyLabel = label(mainWin, "v1.3   ●  Ready", 1410, 916, 160, 26, fontSmall, colMuted, brushBg)
 
 	setPane("Inspector")
 	procSetTimer.Call(mainWin, 1, 250, 0)

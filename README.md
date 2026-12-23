@@ -1,4 +1,4 @@
-# SK Thunder by Sajid Khan v1.2
+# SK Thunder by Sajid Khan v1.3
 
 Apni hi binaries aur projects ka Windows workbench: **parho, build karo, chala kar test karo, report nikalo.**
 
@@ -37,10 +37,11 @@ scripts\build.ps1
 2. `SK-Thunder-v1.1-Setup.exe` chalao, UAC par **Yes**, SmartScreen aaye to **More info → Run anyway** (unsigned installer hai, signing certificate paid hota hai).
 3. Desktop se **SK Thunder** kholo.
 
-## Pehla test (2 minute) — P1 UI shell v1.2
+## Pehla test (2 minute) — P2 parsing v1.3
 
 1. App kholo — pehle **PE file kholo** empty panel aayega.
-2. **PE file kholo** ya **Inspect** dabao — hardcoded dummy data aayega, is phase me koi parsing nahi hoti.
+2. Aam halat me **PE file kholo** dabao to P1 dummy data aayega (`-parse` flag default off hai).
+3. Asal parsing ke liye app is tarah chalao: `SK-Thunder.exe -parse` — phir **PE file kholo** se apni exe/dll chuno, worker thread parse karega, progress neeche dikhega, dobara Inspect dabane se cancel. Section row click se Disasm offset + byte preview, string row se Copy / Send to AOB, filter box se strings chhoti hoti hain. Kharab file par error panel aayega, app band nahi hogi.
 3. Sections row par click karo — Disasm us offset par khulega.
 4. Strings row select karke **Copy** ya **Send to AOB** dabao.
 5. Har pane ke header me **?** dabao — asli Urdu guide khulegi.
