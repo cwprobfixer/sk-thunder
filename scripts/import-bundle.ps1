@@ -3,11 +3,19 @@ $ErrorActionPreference = "Stop"
 if (-not (Test-Path $Bundle)) { throw "Bundle nahi mila: $Bundle" }
 git bundle verify $Bundle
 if ($LASTEXITCODE -ne 0) { throw "Bundle verify fail" }
-$before = git rev-parse HEAD
 git fetch $Bundle "HEAD:refs/heads/import-tmp"
 if ($LASTEXITCODE -ne 0) { throw "Fetch fail" }
-git merge-base --is-ancestor $before import-tmp
-if ($LASTEXITCODE -ne 0) { throw "Ancestry fail - bundle hamari HEAD ke upar nahi bana" }
+$head = git rev-parse HEAD
+git merge-base --is-ancestor $head import-tmp
+if ($LASTEXITCODE -ne 0) {
+  git merge-base --is-ancestor import-tmp $head
+  if ($LASTEXITCODE -eq 0) {
+    git branch -D import-tmp | Out-Null
+    Write-Host "Kuch naya nahi - bundle pehle se merge hai. HEAD:" (git rev-parse --short HEAD)
+    exit 0
+  }
+  throw "Ancestry fail - bundle hamari HEAD ke upar nahi bana"
+}
 $msg = git log -1 --pretty=%s import-tmp
 git merge --no-ff import-tmp -m "import: $msg"
 if ($LASTEXITCODE -ne 0) { git merge --abort; throw "Merge conflict - ruk gaya, resolve karo" }
