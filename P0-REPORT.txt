@@ -1,0 +1,14 @@
+SK Thunder P0 Toolchain Report
+Machine: Muse Linux VM (Sajid ka Windows laptop NAHI) — asal check us ke PC par scripts/check-toolchain.ps1 se hoga
+------------------------------------------------------------------------
+[MISSING] cl | is Linux VM par nahi hai
+[MISSING] vcpkg | is Linux VM par nahi hai
+[MIL GAYA] cmake | /usr/bin/cmake | cmake version 3.28.3
+[MIL GAYA] git | /usr/bin/git | git version 2.43.0
+[MISSING] go | is Linux VM par nahi hai
+[MISSING] pwsh | is Linux VM par nahi hai
+[MISSING] Windows SDK | Windows Kits sirf Windows par hota hai
+[INFO] Admin (UAC) | Linux par laagu nahi; Windows par build ke liye admin lazmi nahi, Setup install par UAC Yes
+------------------------------------------------------------------------
+Natija: yahan cmake/git milay (go toolchain folder me hai); cl/SDK/vcpkg/pwsh Windows wali cheezein hain, is VM par missing hona expected hai.
+Fix (Sajid ke laptop par): PowerShell me scripts\check-toolchain.ps1 chalao; jo MISSING aaye us ke saamne Fix likha hoga (VS 2022 C++ workload = cl + SDK, vcpkg clone+bootstrap, winget se CMake/git).

@@ -1,0 +1,1 @@
+{"apiVersion":1,"commands":["dummy.hello"],"description":"Example pack: UI me button aur panel add karta hai, koi DLL/inject nahi.","entry":"declarative","name":"Dummy Pack","panels":["Dummy Panel"],"version":"1.0.0"}
