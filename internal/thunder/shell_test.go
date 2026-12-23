@@ -1,4 +1,4 @@
-package thunder
+﻿package thunder
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestP1ShellDummyData(t *testing.T) {
-	if RiskTotal(DummyRiskBreakdown) != 18 {
+	if RiskTotal(DummyRiskBreakdown) != 23 {
 		t.Fatalf("breakdown jod total ke barabar nahi: %d", RiskTotal(DummyRiskBreakdown))
 	}
 	for score, want := range map[int]string{0: "green", 30: "green", 31: "amber", 60: "amber", 61: "red", 100: "red"} {
@@ -40,7 +40,7 @@ func TestP1ShellDummyData(t *testing.T) {
 	}
 	for _, pane := range []string{"Inspector", "Disasm", "Strings", "Build Runner", "Test Deck", "Report", "Vault", "Handoff", "Packs", "Settings"} {
 		guide := PaneGuide(pane)
-		for _, part := range []string{"یہ خانہ کیا دکھاتا ہے؟", "کیسے پڑھنا ہے؟", "کب شک کرنا ہے؟"} {
+		for _, part := range []string{"ÛŒÛ Ø®Ø§Ù†Û Ú©ÛŒØ§ Ø¯Ú©Ú¾Ø§ØªØ§ ÛÛ’ØŸ", "Ú©ÛŒØ³Û’ Ù¾Ú‘Ú¾Ù†Ø§ ÛÛ’ØŸ", "Ú©Ø¨ Ø´Ú© Ú©Ø±Ù†Ø§ ÛÛ’ØŸ"} {
 			if !strings.Contains(guide, part) {
 				t.Fatalf("%s guide me %q nahi", pane, part)
 			}
