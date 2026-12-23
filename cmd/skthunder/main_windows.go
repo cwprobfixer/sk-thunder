@@ -317,6 +317,7 @@ var (
 	stringRows    []uintptr
 	riskRows      []uintptr
 	riskTotalLbl  uintptr
+	riskLabelLbl  uintptr
 	fileTitleLbl  uintptr
 	filePathLbl   uintptr
 	importsLbl    uintptr
@@ -575,6 +576,17 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
+func riskColFor(score int) uintptr {
+	switch thunder.RiskColor(score) {
+	case "amber":
+		return colAmber
+	case "red":
+		return colRed
+	default:
+		return colGreen
+	}
+}
+
 func applyParsed(info *thunder.PEInfo) {
 	parsed = info
 	loaded = true
@@ -593,6 +605,11 @@ func applyParsed(info *thunder.PEInfo) {
 	}
 	applyStringRows(parsedStrings)
 	setText(riskTotalLbl, fmt.Sprint(info.RiskScore))
+	// Rang aur label dono ek hi RiskColor/RiskLabel se, hardcode nahi.
+	if riskLabelLbl != 0 {
+		labelColor[riskLabelLbl] = riskColFor(info.RiskScore)
+		setText(riskLabelLbl, thunder.RiskLabel(info.RiskScore)+"  ●")
+	}
 	for i := 0; i < 6; i++ {
 		lbl, bar, pts := riskRows[i*3], riskRows[i*3+1], riskRows[i*3+2]
 		if i < len(info.RiskBreakdown) {
@@ -947,12 +964,7 @@ func main() {
 
 	// Right pane: Risk Score (rang score se), Compiler Signature, TLS Callbacks.
 	total := thunder.RiskTotal(thunder.DummyRiskBreakdown)
-	riskCol := colGreen
-	if thunder.RiskColor(total) == "amber" {
-		riskCol = colAmber
-	} else if thunder.RiskColor(total) == "red" {
-		riskCol = colRed
-	}
+	riskCol := riskColFor(total)
 	dummyGroup = append(dummyGroup,
 		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
 		panelLabel(mainWin, "Risk Score", 1112, 140, 180, 28, fontMain),
@@ -961,7 +973,10 @@ func main() {
 			return riskTotalLbl
 		}(),
 		mutedLabel(mainWin, "/ 100", 1472, 158, 60, 24),
-		label(mainWin, thunder.RiskLabel(total)+"  ●", 1400, 190, 140, 24, fontMain, riskCol, brushPanel),
+		func() uintptr {
+			riskLabelLbl = label(mainWin, thunder.RiskLabel(total)+"  ●", 1400, 190, 140, 24, fontMain, riskCol, brushPanel)
+			return riskLabelLbl
+		}(),
 	)
 	for i, r := range thunder.DummyRiskBreakdown {
 		y := 232 + i*28

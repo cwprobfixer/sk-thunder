@@ -9,9 +9,14 @@ func TestP1ShellDummyData(t *testing.T) {
 	if RiskTotal(DummyRiskBreakdown) != 23 {
 		t.Fatalf("breakdown jod total ke barabar nahi: %d", RiskTotal(DummyRiskBreakdown))
 	}
-	for score, want := range map[int]string{0: "green", 30: "green", 31: "amber", 60: "amber", 61: "red", 100: "red"} {
+	for score, want := range map[int]string{0: "green", 30: "green", 31: "amber", 50: "amber", 60: "amber", 61: "red", 100: "red"} {
 		if RiskColor(score) != want {
 			t.Fatalf("score %d rang %s hona chahiye, mila %s", score, want, RiskColor(score))
+		}
+	}
+	for score, want := range map[int]string{0: "Low risk", 30: "Low risk", 31: "Medium risk", 50: "Medium risk", 60: "Medium risk", 61: "High risk", 100: "High risk"} {
+		if RiskLabel(score) != want {
+			t.Fatalf("score %d label %s hona chahiye, mila %s", score, want, RiskLabel(score))
 		}
 	}
 	if len(DummySections) != 3 {
