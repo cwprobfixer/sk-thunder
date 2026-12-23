@@ -23,7 +23,7 @@ Sajid's OWN binaries and projects.
 4. Sab local, bina internet bhi chale. Keys kabhi code me hardcode nahi;
    zaroorat pade to Windows Credential Manager / app Settings (masked,
    sirf isi PC par).
-5. User code sirf `src/custom/` aur `packs/` me. Updater inhe kabhi na chhue.
+5. User code sirf `custom/` aur `packs/` me. Updater inhe kabhi na chhue.
 6. Target C++20 /W4 /permissive- zero warning x86+x64 tha; current shipped
    build halki native Windows app hai (Go, stdlib) taake Sajid ke light
    laptop (i5 8th gen, 24GB, 256GB) par size/load kam rahe. C++ migration

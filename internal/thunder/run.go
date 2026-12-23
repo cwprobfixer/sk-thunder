@@ -484,7 +484,7 @@ func Advisor() string {
 		fmt.Fprintf(&b, "  ✔ %s: %s %s\n", t.name, path, ver)
 	}
 	fmt.Fprintf(&b, "OS: %s/%s, CPU cores: %d\n", runtime.GOOS, runtime.GOARCH, runtime.NumCPU())
-	b.WriteString("Upgrade mashwara: jo tool ✘ hai sirf wahi lagao, baaki chalne do. src/custom updater kabhi nahi chhoota.")
+	b.WriteString("Upgrade mashwara: jo tool ✘ hai sirf wahi lagao, baaki chalne do. custom updater kabhi nahi chhoota.")
 	return b.String()
 }
 

@@ -213,7 +213,7 @@ type UpdateManifest struct {
 
 // CheckUpdateManifest manifest parh kar setup file ka checksum milata hai.
 // Install KABHI khud nahi karta — pehle Sajid confirm karega, phir Setup chalega.
-// src/custom aur packs ko updater kabhi nahi chhoota.
+// custom aur packs ko updater kabhi nahi chhoota.
 func CheckUpdateManifest(manifestPath string) (string, error) {
 	b, err := os.ReadFile(strings.TrimSpace(manifestPath))
 	if err != nil {
@@ -240,7 +240,7 @@ func CheckUpdateManifest(manifestPath string) (string, error) {
 	if m.Version == Version {
 		return fmt.Sprintf("Tum pehle se v%s par ho. Checksum theek hai, update ki zaroorat nahi.", Version), nil
 	}
-	return fmt.Sprintf("Update tayyar hai: v%s -> v%s\nSetup: %s\nSHA256 verify ho gaya ✔\nNotes: %s\n\nInstall khud nahi hoga. Confirm karo to Setup chalao, src/custom aur packs mehfooz rahenge.",
+	return fmt.Sprintf("Update tayyar hai: v%s -> v%s\nSetup: %s\nSHA256 verify ho gaya ✔\nNotes: %s\n\nInstall khud nahi hoga. Confirm karo to Setup chalao, custom aur packs mehfooz rahenge.",
 		Version, m.Version, setupPath, m.Notes), nil
 }
 

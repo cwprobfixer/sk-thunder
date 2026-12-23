@@ -50,7 +50,7 @@ scripts\build.ps1
 - **Storm Core:** event journal (`journal.jsonl`), checkpoint, 50-step undo, recycle bin.
 - **Inspector (P1 gehra):** PE headers, sections table entropy bars ke saath, imports DLL group me, strings filter, TLS callbacks list, compiler + packer signature, signature state, overlay, suspicious imports ishara, risk score breakdown ke saath. Bara file worker thread par progress + Cancel, UI freeze nahi. **? Guide** drawer Roman Urdu me.
 - **Layout:** grouped sidebar Analysis / Build / Verify / Keep, Settings alag pane (feature flags), ek accent, ek primary button (▶ Inspect PE), status bar autosave/checkpoint-undo/scope.
-- **Update Check:** manifest + SHA256 checksum verify, install khud nahi hota, pehle confirm. `src/custom` aur `packs` mehfooz.
+- **Update Check:** manifest + SHA256 checksum verify, install khud nahi hota, pehle confirm. `custom` aur `packs` mehfooz.
 - **Disasm/AOB:** entry-point hex + bunyaadi mnemonic view, wildcard AOB search. Sach: ye Capstone jaisa full disassembler nahi hai.
 - **Build Runner:** koi bhi command (go build / msbuild / cmake), live output, error `file:line` parse, Cancel, build history.
 - **Test Deck:** apni exe run, exit code, timing, PASS/FAIL, before/after hash diff.
@@ -85,9 +85,10 @@ Go 1.23+ chahiye (halki native app hai, Electron/C++ VS solution ki jagah — li
 scripts\build.ps1 -Config Release
 ```
 
-ya Linux/macOS par `./build.sh`. Tests: `go test ./...`.
 
-Folder layout: `cmd/skthunder` (Windows UI), `internal/thunder` (core), `packs/dummy`, `demo` (apni demo exe ka source), `scripts`, `docs`, `src/custom` (tumhara code, updater nahi chhoota).
+Assets: `assets/` me asal CW ProbFixer logo PNG aur `logo.ico` hai. Demo: `demo/main.go` sirf source hai, exe repo me nahi hoti — `scripts\build.ps1` use `dist/` me banata hai, is liye `.gitignore` ke `*.exe` se clash nahi, CI ko source se hi demo milta hai.
+
+Folder layout: `cmd/skthunder` (Windows UI), `internal/thunder` (core), `packs/dummy`, `demo` (apni demo exe ka source), `scripts`, `docs`, `custom` (tumhara code, updater nahi chhoota).
 
 ## Troubleshooting
 

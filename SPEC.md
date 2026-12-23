@@ -6,7 +6,7 @@ Pehle dekhta hai, phir nishana lagata hai, phir nishan chhodta hai.
 Teen qasmein:
 1. Bina snapshot waar nahi (checkpoint pehle, tabdeeli baad me).
 2. Bina wajah kuch nahi badalta (har change ki wajah journal me).
-3. Malik ka likha mita ke apna nahi likhta (`src/custom/` aur `packs/`
+3. Malik ka likha mita ke apna nahi likhta (`custom/` aur `packs/`
    updater kabhi nahi chhoota).
 
 ## Scope line (sab se ahem)

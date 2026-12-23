@@ -5,4 +5,4 @@
 - Host pack ko scan karke commands/panels UI me dikhata hai. Dummy pack misaal hai.
 - Kharab ya purana apiVersion wala pack chhup jata hai, app crash nahi hota.
 - Native DLL pack v1 me nahi hai — koi load/inject/hook rasta nahi khulta.
-- User ka code `src/custom/` aur `packs/` me rehta hai, updater inhe nahi chhoota.
+- User ka code `custom/` aur `packs/` me rehta hai, updater inhe nahi chhoota.

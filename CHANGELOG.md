@@ -1,5 +1,10 @@
 # SK Thunder Changelog
 
+## Repo saaf
+- Root `build.sh` hataya, Windows-only `scripts/build.ps1` hi build hai.
+- `src/` hataya: asli entry `cmd/skthunder` hai, user code ab `custom/` aur `packs/` me.
+- Demo exe repo me nahi, `demo/main.go` source se build hoti hai.
+
 ## v1.1 — P1 Inspector gehra
 - PE headers gehre: SizeOfImage, headers, checksum, characteristics, entry section.
 - Sections table: VA, raw/virt size, entropy bar, exec/write.

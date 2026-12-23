@@ -681,7 +681,7 @@ func openGuide() {
 // --- Settings alag pane ---
 func settingsText() string {
 	f := app.WS.Flags
-	return fmt.Sprintf("Settings (feature flags — naya behavior flag ke baghair nahi)\n\nAutosave: %v\nField Guide: %v\nPacks: %v\nUpdate Check: %v\nInspector Deep: %v\n\nData sirf isi PC par: %s\nKoi cloud nahi, koi key hardcode nahi.\nUpdater src/custom aur packs ko kabhi nahi chhoota.",
+	return fmt.Sprintf("Settings (feature flags — naya behavior flag ke baghair nahi)\n\nAutosave: %v\nField Guide: %v\nPacks: %v\nUpdate Check: %v\nInspector Deep: %v\n\nData sirf isi PC par: %s\nKoi cloud nahi, koi key hardcode nahi.\nUpdater custom aur packs ko kabhi nahi chhoota.",
 		f["autosave"], f["fieldGuide"], f["packs"], f["updateCheck"], f["inspectorDeep"], app.DataDir)
 }
 func openSettings() {
