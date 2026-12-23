@@ -371,6 +371,16 @@ func setPane(pane string) {
 		setText(otherTitle, pane)
 		setText(otherBox, dummyPaneText(pane))
 	}
+	// Ek hi primary button per pane: empty state me "PE file kholo" primary
+	// hai, dummy load ke baad header wala Inspect primary banta hai.
+	if primaryBtn != 0 {
+		if isInspector && !loaded {
+			buttonKind[primaryBtn] = "secondary"
+		} else {
+			buttonKind[primaryBtn] = "primary"
+		}
+		procInvalidateRect.Call(primaryBtn, 0, 1)
+	}
 	setText(readyLabel, "v1.2   ●  Ready")
 }
 
