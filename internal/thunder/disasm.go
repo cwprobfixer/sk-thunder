@@ -16,11 +16,16 @@ func DecodeLine(data []byte, offset int) string {
 	if err != nil || inst.Len == 0 {
 		return fmt.Sprintf("0x%08X  %02X                       db 0x%02X", offset, data[offset], data[offset])
 	}
-	raw := ""
+	raw, ascii := "", ""
 	for _, x := range data[offset : offset+inst.Len] {
 		raw += fmt.Sprintf("%02X ", x)
+		if x >= 32 && x < 127 {
+			ascii += string(x)
+		} else {
+			ascii += "."
+		}
 	}
-	return fmt.Sprintf("0x%08X  %-24s %s", offset, strings.TrimSpace(raw), x86asm.IntelSyntax(inst, uint64(offset), nil))
+	return fmt.Sprintf("0x%08X | %-24s | %-16s | %s", offset, strings.TrimSpace(raw), ascii, x86asm.IntelSyntax(inst, uint64(offset), nil))
 }
 
 func Xrefs(data []byte, target int) []int {
