@@ -696,7 +696,11 @@ func applyParsed(info *thunder.PEInfo) {
 	if len(info.Sections) > 0 {
 		sec := info.Sections[0]
 		setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(info.Path), sec.Name, sec.RawPtr))
-		setText(disasmBox, thunder.BytePreview(info.Data, int(sec.RawPtr), 512))
+		if flagDecode {
+			setText(disasmBox, thunder.DecodePreview(info.Data, int(sec.RawPtr), 512))
+		} else {
+			setText(disasmBox, thunder.BytePreview(info.Data, int(sec.RawPtr), 512))
+		}
 	}
 	if flagPane != "" {
 		setPane(flagPane)

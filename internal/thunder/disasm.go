@@ -42,3 +42,22 @@ func PageCount(n int) int {
 	}
 	return (n + 4095) / 4096
 }
+
+// DecodePreview instruction length se chalta hai.
+func DecodePreview(data []byte, offset, n int) string {
+	var lines []string
+	end := offset + n
+	if end > len(data) {
+		end = len(data)
+	}
+	for off := offset; off < end; {
+		lines = append(lines, DecodeLine(data, off))
+		inst, err := x86asm.Decode(data[off:], 64)
+		if err != nil || inst.Len == 0 {
+			off++
+		} else {
+			off += inst.Len
+		}
+	}
+	return strings.Join(lines, "\r\n")
+}
