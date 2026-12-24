@@ -1,4 +1,4 @@
-//go:build windows
+﻿//go:build windows
 
 package main
 
@@ -40,7 +40,7 @@ func buildDisasmPane(parent uintptr) {
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
 	prev := button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
 	next := button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
-	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 34, 0, fontSmall)
+	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
 	panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
 	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 630, 0, fontMono)
@@ -90,7 +90,7 @@ func renderDisasm() {
 			}
 		}
 		if hit {
-			b.WriteString("▸ ")
+			b.WriteString("> ")
 		} else {
 			b.WriteString("  ")
 		}

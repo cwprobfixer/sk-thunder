@@ -121,14 +121,17 @@ func FormatRow(r Row) string {
 		ascii += strings.Repeat(" ", RowBytes-len(ascii))
 	}
 	var ops []string
-	for _, in := range r.Insts {
+	if len(r.Insts) > 0 && r.Insts[0].Ops != "" {
+		ops = append(ops, r.Insts[0].Ops)
+	}
+	for _, in := range r.Insts[1:] {
 		ops = append(ops, strings.TrimSpace(in.Mnem+" "+in.Ops))
 	}
 	mnem := ""
 	if len(r.Insts) > 0 {
 		mnem = r.Insts[0].Mnem
 	}
-	return fmt.Sprintf("0x%08X  %s| %s | %-12s %s", r.Offset, hex.String(), ascii, Clip(mnem, 12), Clip(strings.Join(ops, "; "), 46))
+	return fmt.Sprintf("0x%08X  %s| %s | %-12s %s", r.Offset, hex.String(), ascii, Clip(mnem, 10), Clip(strings.Join(ops, "; "), 26))
 }
 
 func Xrefs(data []byte, target int) []int {
