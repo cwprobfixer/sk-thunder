@@ -1063,9 +1063,14 @@ func main() {
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
 	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 230, 1268, 420, 0, fontMono)
+	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
 	disasmGroup = []uintptr{
 		panelLabel(mainWin, "", 262, 126, 1308, 560, fontMain), disasmTitle,
-		edAOB, button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary"), disasmBox,
+		edAOB, searchBtn, disasmBox,
+	}
+	// Panel baad me bana hai, controls ko upar lao warna chhup jate hain.
+	for _, hw := range []uintptr{disasmTitle, edAOB, searchBtn, disasmBox} {
+		procSetWindowPos.Call(hw, 0, 0, 0, 0, 0, 0x0003)
 	}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
