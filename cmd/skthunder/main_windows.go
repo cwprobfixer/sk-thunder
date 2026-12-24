@@ -827,6 +827,10 @@ func drawButton(di *drawItem) {
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wmCommand:
+		if int(wParam&0xffff) == idDisasmBox && (wParam>>16)&0xffff == 0x0702 {
+			selFromSelection()
+			return 0
+		}
 		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
 			if parseMode && parsed != nil {

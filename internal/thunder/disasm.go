@@ -26,6 +26,7 @@ type Row struct {
 	Offset int
 	Bytes  []byte
 	ASCII  string
+	Hit    bool
 	Insts  []Inst
 }
 
@@ -128,7 +129,11 @@ func FormatRow(r Row) string {
 			rest = append(rest, strings.TrimSpace(in.Mnem+" "+in.Ops))
 		}
 	}
-	return fmt.Sprintf("0x%08X  %s| %s | %-24s %s", r.Offset, hex.String(), ascii, Clip(first, 24), Clip(strings.Join(rest, "; "), 26))
+	mark := "   "
+	if r.Hit {
+		mark = ">  "
+	}
+	return fmt.Sprintf("%s%4d  0x%08X  %s| %s | %-22s %s", mark, r.Offset/RowBytes+1, r.Offset, hex.String(), ascii, Clip(first, 22), Clip(strings.Join(rest, "; "), 20))
 }
 
 func Xrefs(data []byte, target int) []int {

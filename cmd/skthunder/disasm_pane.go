@@ -21,6 +21,8 @@ var (
 	logLines     []string
 )
 
+const idDisasmBox = 604
+
 const disasmPageRows = 40
 
 func buildDisasmPane(parent uintptr) {
@@ -31,12 +33,14 @@ func buildDisasmPane(parent uintptr) {
 	searchBtn := button(parent, "Search AOB", 676, 184, 130, 30, idSearchAOB, "primary")
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
 	disasmGroup = append(disasmGroup, p, disasmTitle, edAOB, searchBtn, buildBtn,
-		mutedLabel(parent, "  ADDRESS", 282, 222, 100, 20),
-		mutedLabel(parent, "  BYTES", 366, 222, 150, 20),
-		mutedLabel(parent, "  ASCII", 716, 222, 100, 20),
-		mutedLabel(parent, "  INSTRUCTION", 849, 222, 130, 20),
-		mutedLabel(parent, "  OPERANDS", 1024, 222, 200, 20))
-	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, 0, fontMono)
+		mutedLabel(parent, "HIT", 282, 222, 40, 20),
+		mutedLabel(parent, "ROW", 303, 222, 40, 20),
+		mutedLabel(parent, "ADDRESS", 345, 222, 100, 20),
+		mutedLabel(parent, "BYTES", 429, 222, 150, 20),
+		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
+		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
+		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
+	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
 	xrefLbl = panelLabel(parent, "Xrefs: —", 282, 770, 700, 24, fontMain)
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
 	prev := button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
@@ -82,21 +86,15 @@ func renderDisasm() {
 	data := parsed.Data
 	rows := thunder.DecodeRows(data, disasmOffset, disasmPageRows)
 	var b strings.Builder
-	for _, r := range rows {
-		hit := false
+	for i := range rows {
 		for _, h := range disasmHits {
-			if h >= r.Offset && h < r.Offset+thunder.RowBytes {
-				hit = true
+			if h >= rows[i].Offset && h < rows[i].Offset+thunder.RowBytes {
+				rows[i].Hit = true
 				break
 			}
 		}
-		if hit {
-			b.WriteString("> ")
-		} else {
-			b.WriteString("  ")
-		}
-		b.WriteString(thunder.FormatRow(r))
-		if len(r.Insts) > 0 && r.Insts[len(r.Insts)-1].Cont {
+		b.WriteString(thunder.FormatRow(rows[i]))
+		if len(rows[i].Insts) > 0 && rows[i].Insts[len(rows[i].Insts)-1].Cont {
 			b.WriteString(" >")
 		}
 		b.WriteString("\r\n")
@@ -187,4 +185,15 @@ func buildAOBFromSelection() {
 	setText(edAOB, pat)
 	setText(resBox, "AOB built from 0x"+fmt.Sprintf("%08X", disasmOffset)+"\r\n"+pat)
 	disasmLog("NEXT", "AOB built · Search AOB dabao")
+}
+
+func selFromSelection() {
+	line, _, _ := procSendMessageW.Call(disasmBox, 0x00C9, ^uintptr(0), 0)
+	n := int(int32(line))
+	if n < 0 {
+		return
+	}
+	off := disasmOffset + n*thunder.RowBytes
+	setText(countLbl, fmt.Sprintf("Row %d - 0x%08X", n+1, off))
+	setText(readyLabel, fmt.Sprintf("v1.3  -  row %d - 0x%08X - %s", n+1, off, sectionOf(off)))
 }
