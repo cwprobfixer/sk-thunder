@@ -320,6 +320,9 @@ var (
 	otherGroup    []uintptr
 	navButtons    []uintptr
 	parseMode     bool
+	flagFile      string
+	flagPane      string
+	flagHelp      bool
 	parsed        *thunder.PEInfo
 	parsedStrings []thunder.FoundString
 	sectionRows   []uintptr
@@ -374,6 +377,9 @@ func subtitleText(pane string) string {
 	case "Inspector":
 		return "PE Inspector  •  Static analysis  •  No execution"
 	case "Disasm":
+		if parseMode && parsed != nil {
+			return "Loaded: " + filepath.Base(parsed.Path)
+		}
 		return "Disasm  •  Dummy offset view  •  Read-only"
 	case "Strings":
 		if parseMode && parsed != nil {
@@ -392,6 +398,11 @@ func setPane(pane string) {
 	setText(titleLabel, pane)
 	setText(subtitleLabel, subtitleText(pane))
 	setText(primaryBtn, primaryText(pane))
+	if pane == "Disasm" {
+		procShowWindow.Call(primaryBtn, swHide)
+	} else {
+		procShowWindow.Call(primaryBtn, swShow)
+	}
 	for i, m := range modules {
 		if m == pane {
 			buttonKind[navButtons[i]] = "navsel"
@@ -578,6 +589,10 @@ func startParse() {
 	if path == "" {
 		return
 	}
+	startParsePath(path)
+}
+
+func startParsePath(path string) {
 	if parseCancel != nil {
 		parseCancel()
 	}
@@ -664,7 +679,16 @@ func applyParsed(info *thunder.PEInfo) {
 	if riskFooterLbl != 0 {
 		procSetWindowPos.Call(riskFooterLbl, 0, 1112, uintptr(232+rows*26+8), 320, 22, 0x0014)
 	}
-	setPane("Inspector")
+	if len(info.Sections) > 0 {
+		sec := info.Sections[0]
+		setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(info.Path), sec.Name, sec.RawPtr))
+		setText(disasmBox, thunder.BytePreview(info.Data, int(sec.RawPtr), 512))
+	}
+	if flagPane != "" {
+		setPane(flagPane)
+	} else {
+		setPane("Inspector")
+	}
 	setText(readyLabel, fmt.Sprintf("v1.3   ●  Parse ho gaya: %s, risk %d/100 (%s), %d sections, %d DLL imports, TLS %d",
 		filepath.Base(info.Path), info.RiskScore, thunder.RiskLabel(info.RiskScore),
 		len(info.Sections), len(info.Imports), len(info.TLSCallbacks)))
@@ -852,6 +876,28 @@ func main() {
 		}
 	}
 	parseMode = thunder.ParseEnabled(os.Args[1:])
+	for i, a := range os.Args[1:] {
+		switch a {
+		case "-file":
+			if i+2 < len(os.Args) {
+				flagFile = os.Args[i+2]
+				parseMode = true
+			}
+		case "-pane":
+			if i+2 < len(os.Args) {
+				switch strings.ToLower(os.Args[i+2]) {
+				case "disasm":
+					flagPane = "Disasm"
+				case "inspector":
+					flagPane = "Inspector"
+				case "strings":
+					flagPane = "Strings"
+				}
+			}
+		case "-help":
+			flagHelp = true
+		}
+	}
 	var err error
 	app, err = thunder.Open()
 	if err != nil {
@@ -1079,9 +1125,18 @@ func main() {
 
 	// Status bar: autosave, checkpoint, undo depth, scope line.
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
-	readyLabel = label(mainWin, "v1.3   ●  Ready", 1410, 916, 160, 26, fontSmall, colMuted, brushBg)
+	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1000, 912, 560, 22)
 
 	setPane("Inspector")
+	if flagPane != "" {
+		setPane(flagPane)
+	}
+	if flagFile != "" {
+		startParsePath(flagFile)
+	}
+	if flagHelp {
+		openGuide()
+	}
 	procSetTimer.Call(mainWin, 1, 250, 0)
 	procShowWindow.Call(mainWin, 3) // SW_MAXIMIZE
 	procUpdateWindow.Call(mainWin)
