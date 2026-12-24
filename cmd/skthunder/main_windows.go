@@ -358,6 +358,13 @@ func primaryText(pane string) string {
 	}
 	return "Inspect"
 }
+func commaNum(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
 func subtitleText(pane string) string {
 	switch pane {
 	case "Inspector":
@@ -366,7 +373,7 @@ func subtitleText(pane string) string {
 		return "Disasm  •  Dummy offset view  •  Read-only"
 	case "Strings":
 		if parseMode && parsed != nil {
-			return fmt.Sprintf("Strings  •  %d strings  •  Copy / Send to AOB", len(parsed.Strings))
+			return fmt.Sprintf("Strings  •  %s strings  •  Copy / Send to AOB", commaNum(parsed.StringsTotal))
 		}
 		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
 	case "Settings":
@@ -624,7 +631,11 @@ func applyParsed(info *thunder.PEInfo) {
 		lbl, bar, pts := riskRows[i*3], riskRows[i*3+1], riskRows[i*3+2]
 		if i < len(info.RiskBreakdown) {
 			r := info.RiskBreakdown[i]
-			setText(lbl, r.Category)
+			cat := r.Category
+			if len([]rune(cat)) > 38 {
+				cat = string([]rune(cat)[:37]) + "…"
+			}
+			setText(lbl, cat)
 			n := r.Points / 2
 			if n > 12 {
 				n = 12

@@ -299,6 +299,7 @@ type PEInfo struct {
 	RiskReasons     []string            `json:"riskReasons"`
 	RiskBreakdown   []RiskItem          `json:"riskBreakdown"`
 	Strings         []FoundString       `json:"strings,omitempty"`
+	StringsTotal    int                 `json:"stringsTotal"`
 	Data            []byte              `json:"-"`
 }
 

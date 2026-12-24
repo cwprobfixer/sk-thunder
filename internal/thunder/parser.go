@@ -176,6 +176,7 @@ func parsePEFile(path string, data []byte) (info *PEInfo, err error) {
 			fmt.Sprintf("Sections header me %d, parse me %d — file truncated ho sakti hai", len(f.Sections), len(info.Sections)))
 	}
 	info.Strings = ExtractStrings(data, 500)
+	info.StringsTotal = CountStrings(data)
 	info.Data = data
 	return info, nil
 }
@@ -286,6 +287,43 @@ func RiskBreakdownTotal(items []RiskItem) int {
 	total := 0
 	for _, it := range items {
 		total += it.Points
+	}
+	return total
+}
+
+// CountStrings poora count deta hai, capped list ki length nahi.
+func CountStrings(data []byte) int {
+	total := 0
+	start := -1
+	for i := 0; i <= len(data); i++ {
+		ok := i < len(data) && data[i] >= 32 && data[i] < 127
+		if ok && start < 0 {
+			start = i
+		}
+		if !ok && start >= 0 {
+			if i-start >= 5 {
+				total++
+			}
+			start = -1
+		}
+	}
+	for i := 0; i+1 < len(data); {
+		run := 0
+		j := i
+		for j+1 < len(data) {
+			c := binary.LittleEndian.Uint16(data[j:])
+			if c < 32 || c >= 127 {
+				break
+			}
+			run++
+			j += 2
+		}
+		if run >= 5 {
+			total++
+			i = j + 2
+		} else {
+			i += 2
+		}
 	}
 	return total
 }
