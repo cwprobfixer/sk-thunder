@@ -67,6 +67,7 @@ var (
 	procInvalidateRect   = user32.NewProc("InvalidateRect")
 	procEnableWindow     = user32.NewProc("EnableWindow")
 	procFrameRect        = user32.NewProc("FrameRect")
+	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 )
 
@@ -325,6 +326,8 @@ var (
 	riskRows      []uintptr
 	riskTotalLbl  uintptr
 	riskLabelLbl  uintptr
+	riskPanelLbl  uintptr
+	riskFooterLbl uintptr
 	fileTitleLbl  uintptr
 	filePathLbl   uintptr
 	importsLbl    uintptr
@@ -358,6 +361,13 @@ func primaryText(pane string) string {
 	}
 	return "Inspect"
 }
+func commaNum(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
 func subtitleText(pane string) string {
 	switch pane {
 	case "Inspector":
@@ -366,7 +376,7 @@ func subtitleText(pane string) string {
 		return "Disasm  •  Dummy offset view  •  Read-only"
 	case "Strings":
 		if parseMode && parsed != nil {
-			return fmt.Sprintf("Strings  •  %d strings  •  Copy / Send to AOB", len(parsed.Strings))
+			return fmt.Sprintf("Strings  •  %s strings  •  Copy / Send to AOB", commaNum(parsed.StringsTotal))
 		}
 		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
 	case "Settings":
@@ -624,18 +634,34 @@ func applyParsed(info *thunder.PEInfo) {
 		lbl, bar, pts := riskRows[i*3], riskRows[i*3+1], riskRows[i*3+2]
 		if i < len(info.RiskBreakdown) {
 			r := info.RiskBreakdown[i]
-			setText(lbl, r.Category)
-			n := r.Points / 2
-			if n > 12 {
-				n = 12
+			cat := r.Category
+			if len([]rune(cat)) > 44 {
+				cat = string([]rune(cat)[:41]) + "..."
 			}
-			setText(bar, strings.Repeat("█", n)+strings.Repeat("░", 12-n))
+			setText(lbl, cat)
+			n := r.Points / 3
+			if n > 8 {
+				n = 8
+			}
+			setText(bar, strings.Repeat("█", n)+strings.Repeat("░", 8-n))
 			setText(pts, fmt.Sprint(r.Points))
 		} else {
 			setText(lbl, "")
 			setText(bar, "")
 			setText(pts, "")
 		}
+	}
+	// Risk panel height rows ke mutabiq, khaali area nahi.
+	rows := len(info.RiskBreakdown)
+	if rows > 6 {
+		rows = 6
+	}
+	panelH := 106 + rows*26 + 34
+	if riskPanelLbl != 0 {
+		procSetWindowPos.Call(riskPanelLbl, 0, 1092, 126, 478, uintptr(panelH), 0x0014)
+	}
+	if riskFooterLbl != 0 {
+		procSetWindowPos.Call(riskFooterLbl, 0, 1112, uintptr(232+rows*26+8), 320, 22, 0x0014)
 	}
 	setPane("Inspector")
 	setText(readyLabel, fmt.Sprintf("v1.3   ●  Parse ho gaya: %s, risk %d/100 (%s), %d sections, %d DLL imports, TLS %d",
@@ -892,7 +918,10 @@ func main() {
 		label(mainWin, "PE file kholo", 542, 196, 260, 38, fontTitle, colText, brushPanel),
 		label(mainWin, "PE file kholo — bina -parse dummy data,\n-parse ke sath asli parsing.", 442, 244, 470, 48, fontMain, colMuted, brushPanel),
 		button(mainWin, "PE file kholo", 576, 318, 190, 44, idOpenPEBtn, "primary"),
-		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
+		func() uintptr {
+			riskPanelLbl = panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain)
+			return riskPanelLbl
+		}(),
 		label(mainWin, "Risk Score", 1112, 142, 200, 28, fontMain, colText, brushPanel),
 		label(mainWin, "—  / 100", 1360, 150, 180, 44, fontBig, colMuted, brushPanel),
 		label(mainWin, "File khulne ke baad dummy score aayega.", 1112, 220, 420, 24, fontSmall, colMuted, brushPanel),
@@ -976,7 +1005,10 @@ func main() {
 	total := thunder.RiskTotal(thunder.DummyRiskBreakdown)
 	riskCol := riskColFor(total)
 	dummyGroup = append(dummyGroup,
-		panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain),
+		func() uintptr {
+			riskPanelLbl = panelLabel(mainWin, "", 1092, 126, 478, 300, fontMain)
+			return riskPanelLbl
+		}(),
 		panelLabel(mainWin, "Risk Score", 1112, 140, 180, 28, fontMain),
 		func() uintptr {
 			riskTotalLbl = label(mainWin, fmt.Sprint(total), 1390, 132, 80, 54, fontBig, colText, brushPanel)
@@ -990,19 +1022,22 @@ func main() {
 	)
 	for i, r := range thunder.DummyRiskBreakdown {
 		y := 232 + i*26
-		n := r.Points
-		if n > 12 {
-			n = 12
+		n := r.Points / 2
+		if n > 8 {
+			n = 8
 		}
-		bar := strings.Repeat("█", n) + strings.Repeat("░", 12-n)
-		rowLbl := labelNoWrap(mainWin, r.Label, 1112, y, 300, 26)
-		barLbl := label(mainWin, bar, 1420, y, 105, 26, fontMono, colAccent, brushPan2)
+		bar := strings.Repeat("█", n) + strings.Repeat("░", 8-n)
+		rowLbl := labelNoWrap(mainWin, r.Label, 1112, y, 330, 26)
+		barLbl := label(mainWin, bar, 1450, y, 75, 26, fontMono, colAccent, brushPan2)
 		ptsLbl := panelLabel(mainWin, fmt.Sprint(r.Points), 1530, y, 30, 26, fontMain)
 		riskRows = append(riskRows, rowLbl, barLbl, ptsLbl)
 		dummyGroup = append(dummyGroup, rowLbl, barLbl, ptsLbl)
 	}
 	dummyGroup = append(dummyGroup,
-		mutedLabel(mainWin, "Score is heuristic. For triage only.  ⓘ", 1112, 402, 320, 22),
+		func() uintptr {
+			riskFooterLbl = mutedLabel(mainWin, "Score is heuristic. For triage only.  ⓘ", 1112, 402, 320, 22)
+			return riskFooterLbl
+		}(),
 		panelLabel(mainWin, "", 1092, 438, 478, 190, fontMain),
 		panelLabel(mainWin, "Compiler Signature", 1112, 450, 240, 26, fontMain),
 		label(mainWin, "Detected  ✓", 1430, 450, 120, 24, fontSmall, colAccent, brushPanel),
