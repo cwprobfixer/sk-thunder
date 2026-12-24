@@ -19,6 +19,8 @@ var (
 	resBox       uintptr
 	logBox       uintptr
 	explainBox uintptr
+	lastPat      string
+	lastErr      string
 	logLines     []string
 )
 
@@ -35,7 +37,7 @@ func buildDisasmPane(parent uintptr) {
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
 	disasmGroup = append(disasmGroup, p, disasmTitle, edAOB, searchBtn, buildBtn,
 		mutedLabel(parent, "HIT", 282, 222, 40, 20),
-		mutedLabel(parent, "ROW", 303, 222, 40, 20),
+		mutedLabel(parent, "ROW", 310, 222, 40, 20),
 		mutedLabel(parent, "ADDRESS", 345, 222, 100, 20),
 		mutedLabel(parent, "BYTES", 429, 222, 150, 20),
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
@@ -49,9 +51,9 @@ func buildDisasmPane(parent uintptr) {
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
 	panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
-	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 400, 0, fontMono)
-	panelLabel(parent, "YE KYA HAI", 1272, 582, 300, 24, fontMain)
-	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 610, 610, 196, 0, fontSmall)
+	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 240, 0, fontMono)
+	panelLabel(parent, "SK AI - MADAD", 1272, 420, 300, 24, fontMain)
+	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 362, 0, fontSmall)
 	setText(explainBox, explainText())
 	disasmGroup = append(disasmGroup, explainBox)
 	disasmGroup = append(disasmGroup, disasmBox, xrefLbl, countLbl, prev, next, logBox, resPanel, resBox)
@@ -151,18 +153,23 @@ func searchAOB() {
 		return
 	}
 	pat := strings.TrimSpace(getText(edAOB))
+	lastPat = pat
 	hits, err := thunder.AOBHits(parsed.Data, pat)
 	if err != nil {
 		disasmHits = nil
+		lastErr = err.Error()
 		setText(resBox, "0 hits · pattern teko\r\n"+err.Error())
 		disasmLog("WARN", err.Error())
+		setText(explainBox, explainText())
 		renderDisasm()
 		return
 	}
 	disasmHits = hits
+	lastErr = ""
 	if len(hits) == 0 {
 		setText(resBox, "0 hits · pattern teko\r\n"+pat)
 		disasmLog("WARN", "0 hits · "+pat)
+		setText(explainBox, explainText())
 		renderDisasm()
 		return
 	}
@@ -171,6 +178,7 @@ func searchAOB() {
 	setText(resBox, fmt.Sprintf("AOB matches: %d found\r\nBase offset: 0x%08X\r\nLength: %d bytes\r\nSection: %s\r\n\r\n%s",
 		len(hits), hits[0], len(strings.Fields(pat)), sectionOf(hits[0]), pat))
 	disasmLog("NEXT", fmt.Sprintf("%d hits · pehla 0x%08X", len(hits), hits[0]))
+	setText(explainBox, explainText())
 	renderDisasm()
 }
 
@@ -204,20 +212,30 @@ func selFromSelection() {
 }
 
 func explainText() string {
-	return strings.Join([]string{
-		"Ye kya hai?",
-		"Right panel har action ka nateeja dikhata hai, is waqt AOB search.",
-		"AOB matches: kitni jagah pattern mila.",
-		"Base offset: pehla hit, grid usi pe khulta hai.",
-		"Length: pattern ke bytes. Section: hit kis section me hai.",
-		"",
-		"Kaam kaise karta hai?",
-		"AOB box me pattern likho, ?? wildcard hai.",
-		"Search AOB dabao ya Enter. F3 agla, Shift+F3 pichla.",
-		"HIT column me > nishan hit row pe lagta hai.",
-		"ROW pe click karo, status bar me offset dikhega.",
-		"Build AOB row ke 16 bytes se pattern banata hai.",
-		"",
-		"0 hits ka matlab pattern file me nahi hai, bytes badal kar try karo.",
-	}, "\r\n")
+	b := []string{"Sajid, ye panel khud bolta hai - jo hua wo parhta hai aur agla qadam batata hai."}
+	if parsed == nil {
+		return strings.Join(append(b, "", "Abhi koi file nahi khuli.", "Inspector me PE file kholo, phir wapas aao."), "\r\n")
+	}
+	switch {
+	case lastErr != "":
+		b = append(b, "", "Pattern samajh nahi aaya: "+lastErr)
+		b = append(b, "", "Suggestion:", " - 0x hata do, sirf hex bytes ya ?? likho", " - masalan: 48 8B ?? ??", " - har byte ke beech space rakho")
+	case lastPat != "" && len(disasmHits) == 0:
+		b = append(b, "", "Pattern: "+lastPat)
+		b = append(b, "", "0 hits - ye bytes is file me nahi mile.")
+		b = append(b, "", "Suggestion:", " - pattern chhota karo", " - badalte bytes ki jagah ?? lagao", " - Build AOB se row ka pattern banao")
+	case len(disasmHits) > 0:
+		b = append(b, "", fmt.Sprintf("%d hits mile. Pehla 0x%08X, section %s.", len(disasmHits), disasmHits[0], sectionOf(disasmHits[0])))
+		if len(disasmHits) == 1 {
+			b = append(b, "Yeh akela hit hai. Copy karke bundle me daal sakte ho.")
+		} else if len(disasmHits) > 100 {
+			b = append(b, "Bohot hits hain. Pattern lamba karo taake sirf kaam wali jagah bache.")
+		} else {
+			b = append(b, "F3 agla hit, Shift+F3 pichla. HIT column me > nishan dekho.")
+		}
+		b = append(b, "", fmt.Sprintf("Base offset 0x%08X, length %d bytes, section %s.", disasmHits[0], len(strings.Fields(lastPat)), sectionOf(disasmHits[0])))
+	default:
+		b = append(b, "", "Abhi kuch nahi chala.", "AOB box me pattern likho aur Search AOB dabao, ya kisi row pe click karo.")
+	}
+	return strings.Join(b, "\r\n")
 }
