@@ -133,7 +133,7 @@ func FormatRow(r Row) string {
 	if r.Hit {
 		mark = ">  "
 	}
-	return fmt.Sprintf("%s%4d  0x%08X  %s| %s | %-22s %s", mark, r.Offset/RowBytes+1, r.Offset, hex.String(), ascii, Clip(first, 22), Clip(strings.Join(rest, "; "), 20))
+	return fmt.Sprintf("%s%4d  0x%08X  %s| %s | %-22s %s", mark, r.Offset/RowBytes+1, r.Offset, hex.String(), ascii, Clip(first, 18), Clip(strings.Join(rest, "; "), 18))
 }
 
 func Xrefs(data []byte, target int) []int {

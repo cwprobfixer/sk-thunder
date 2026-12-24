@@ -18,6 +18,7 @@ var (
 	resPanel     uintptr
 	resBox       uintptr
 	logBox       uintptr
+	explainBox uintptr
 	logLines     []string
 )
 
@@ -48,7 +49,11 @@ func buildDisasmPane(parent uintptr) {
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
 	panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
-	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 630, 0, fontMono)
+	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 400, 0, fontMono)
+	panelLabel(parent, "YE KYA HAI", 1272, 582, 300, 24, fontMain)
+	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 610, 610, 196, 0, fontSmall)
+	setText(explainBox, explainText())
+	disasmGroup = append(disasmGroup, explainBox)
 	disasmGroup = append(disasmGroup, disasmBox, xrefLbl, countLbl, prev, next, logBox, resPanel, resBox)
 }
 
@@ -196,4 +201,23 @@ func selFromSelection() {
 	off := disasmOffset + n*thunder.RowBytes
 	setText(countLbl, fmt.Sprintf("Row %d - 0x%08X", n+1, off))
 	setText(readyLabel, fmt.Sprintf("v1.3  -  row %d - 0x%08X - %s", n+1, off, sectionOf(off)))
+}
+
+func explainText() string {
+	return strings.Join([]string{
+		"Ye kya hai?",
+		"Right panel har action ka nateeja dikhata hai, is waqt AOB search.",
+		"AOB matches: kitni jagah pattern mila.",
+		"Base offset: pehla hit, grid usi pe khulta hai.",
+		"Length: pattern ke bytes. Section: hit kis section me hai.",
+		"",
+		"Kaam kaise karta hai?",
+		"AOB box me pattern likho, ?? wildcard hai.",
+		"Search AOB dabao ya Enter. F3 agla, Shift+F3 pichla.",
+		"HIT column me > nishan hit row pe lagta hai.",
+		"ROW pe click karo, status bar me offset dikhega.",
+		"Build AOB row ke 16 bytes se pattern banata hai.",
+		"",
+		"0 hits ka matlab pattern file me nahi hai, bytes badal kar try karo.",
+	}, "\r\n")
 }
