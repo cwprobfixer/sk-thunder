@@ -287,6 +287,7 @@ const (
 	idFilter
 	idCopyString
 	idSendAOB
+	idSearchAOB
 	idGuideClose
 	idSectionBase = 400
 	idStringBase  = 420
@@ -458,7 +459,7 @@ func onCommand(id int) {
 		if parseMode && parsed != nil && id-idSectionBase < len(parsed.Sections) {
 			sec := parsed.Sections[id-idSectionBase]
 			setPane("Disasm")
-			setText(disasmTitle, fmt.Sprintf("Disasm — %s  @  0x%08X", sec.Name, sec.RawPtr))
+			setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(parsed.Path), sec.Name, sec.RawPtr))
 			setText(disasmBox, thunder.BytePreview(parsed.Data, int(sec.RawPtr), 256)+
 				"\n\nOffset + byte preview hai, asal Disasm P3 me aayega. Read-only.")
 			return
@@ -1059,12 +1060,12 @@ func main() {
 	)
 
 	// Disasm pane (section row click yahan offset par lata hai).
-	disasmTitle = panelLabel(mainWin, "Disasm — .text  @  0x00000400", 282, 140, 560, 28, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 300, 30, 0)
-	disasmBox = control(mainWin, "EDIT", "Section row par click karo, Disasm us offset par khulega.\n\nDummy data — koi parsing nahi.", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 230, 778, 420, 0, fontMono)
+	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
+	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 230, 1268, 420, 0, fontMono)
 	disasmGroup = []uintptr{
-		panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), disasmTitle,
-		mutedLabel(mainWin, "AOB pattern", 600, 186, 110, 22), edAOB, disasmBox,
+		panelLabel(mainWin, "", 262, 126, 1308, 560, fontMain), disasmTitle,
+		edAOB, button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary"), disasmBox,
 	}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
