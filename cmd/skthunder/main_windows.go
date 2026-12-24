@@ -1142,7 +1142,7 @@ func main() {
 	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 186, 640, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 900, 585, 0, fontMono)
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 950, 500, 0, fontMono)
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
