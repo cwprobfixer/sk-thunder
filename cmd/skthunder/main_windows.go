@@ -68,6 +68,7 @@ var (
 	procEnableWindow     = user32.NewProc("EnableWindow")
 	procFrameRect        = user32.NewProc("FrameRect")
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procBringToTop       = user32.NewProc("BringWindowToTop")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 )
 
@@ -394,6 +395,10 @@ func subtitleText(pane string) string {
 }
 
 func setPane(pane string) {
+	if guideWin != 0 && pane != currentPane {
+		procDestroyWindow.Call(guideWin)
+		guideWin = 0
+	}
 	currentPane = pane
 	setText(titleLabel, pane)
 	setText(subtitleLabel, subtitleText(pane))
@@ -689,8 +694,8 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setPane("Inspector")
 	}
-	setText(readyLabel, fmt.Sprintf("v1.3  ●  %s  •  risk %d/100  •  %d sections",
-		filepath.Base(info.Path), info.RiskScore, len(info.Sections)))
+	setText(readyLabel, fmt.Sprintf("risk %d/100 (%s) • %d sections",
+		info.RiskScore, strings.TrimSuffix(thunder.RiskLabel(info.RiskScore), " risk"), len(info.Sections)))
 }
 
 func applyStringRows(list []thunder.FoundString) {
@@ -1105,13 +1110,16 @@ func main() {
 	)
 
 	// Disasm pane (section row click yahan offset par lata hai).
-	disasmPanel := panelLabel(mainWin, "", 262, 126, 1588, 560, fontMain)
+	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 560, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
 	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1548, 420, 0, fontMono)
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1600, 420, 0, fontMono)
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, edAOB, searchBtn, disasmBox}
+	for _, hw := range []uintptr{disasmTitle, edAOB, searchBtn, disasmBox} {
+		procBringToTop.Call(hw)
+	}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
@@ -1119,7 +1127,7 @@ func main() {
 
 	// Status bar: autosave, checkpoint, undo depth, scope line.
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
-	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1000, 912, 560, 22)
+	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1500, 912, 404, 22)
 
 	setPane("Inspector")
 	if flagPane != "" {
@@ -1128,12 +1136,12 @@ func main() {
 	if flagFile != "" {
 		startParsePath(flagFile)
 	}
-	if flagHelp {
-		openGuide()
-	}
 	procSetTimer.Call(mainWin, 1, 250, 0)
 	procShowWindow.Call(mainWin, 3) // SW_MAXIMIZE
 	procUpdateWindow.Call(mainWin)
+	if flagHelp {
+		openGuide()
+	}
 	var m msg
 	for {
 		r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
