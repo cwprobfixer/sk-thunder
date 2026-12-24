@@ -47,15 +47,16 @@ $p.Refresh()
 $h = $p.MainWindowHandle
 [void][SKU]::ShowWindow($h, 9)
 [void][SKU]::MoveWindow($h, 0, 0, 1600, 960, $true)
-[void][SKU]::SetForegroundWindow($h)
 Start-Sleep -Milliseconds 800
-Click 303 195
 $opened = $false
-for ($i = 0; $i -lt 24; $i++) {
-  Start-Sleep -Milliseconds 500
+foreach ($yy in 170,190,210,230,250,270,290,310) {
+  [void][SKU]::SetForegroundWindow($h)
+  Start-Sleep -Milliseconds 250
+  Click 303 $yy
+  Start-Sleep -Milliseconds 900
   if ((Cls) -eq "#32770") { $opened = $true; break }
 }
-if (-not $opened) { throw "file dialog nahi khula" }
+if (-not $opened) { Shot "fail"; throw "file dialog nahi khula - shots\fail.png dekho" }
 Start-Sleep -Milliseconds 500
 [System.Windows.Forms.SendKeys]::SendWait("D:\SKThunder\out\skthunder.exe")
 Start-Sleep -Milliseconds 600
@@ -78,4 +79,4 @@ $list.Add($d + "\drawer.png")
 $p.CloseMainWindow() | Out-Null
 Start-Sleep -Seconds 2
 if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
-Write-Host "DONE - dono images clipboard me hain, chat me Ctrl+V karo"
+Write-Host "DONE - dono images clipboard me hain, chat me Ctrl+V"
