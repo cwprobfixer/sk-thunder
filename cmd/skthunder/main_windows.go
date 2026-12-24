@@ -707,6 +707,8 @@ func applyParsed(info *thunder.PEInfo) {
 		sec := info.Sections[0]
 		setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(info.Path), sec.Name, sec.RawPtr))
 		disasmOffset = int(sec.RawPtr)
+		logLines = nil
+		disasmLog("NEXT", fmt.Sprintf("File loaded · %d bytes", len(info.Data)))
 		renderDisasm()
 	}
 	if flagPane != "" {

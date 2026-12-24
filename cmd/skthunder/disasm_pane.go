@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"skthunder/internal/thunder"
@@ -30,11 +31,11 @@ func buildDisasmPane(parent uintptr) {
 	searchBtn := button(parent, "Search AOB", 676, 184, 130, 30, idSearchAOB, "primary")
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
 	disasmGroup = append(disasmGroup, p, disasmTitle, edAOB, searchBtn, buildBtn,
-		mutedLabel(parent, "ADDRESS", 282, 222, 100, 20),
-		mutedLabel(parent, "BYTES", 392, 222, 150, 20),
-		mutedLabel(parent, "ASCII", 550, 222, 100, 20),
-		mutedLabel(parent, "INSTRUCTION", 660, 222, 130, 20),
-		mutedLabel(parent, "OPERANDS", 800, 222, 200, 20))
+		mutedLabel(parent, "  ADDRESS", 282, 222, 100, 20),
+		mutedLabel(parent, "  BYTES", 366, 222, 150, 20),
+		mutedLabel(parent, "  ASCII", 716, 222, 100, 20),
+		mutedLabel(parent, "  INSTRUCTION", 849, 222, 130, 20),
+		mutedLabel(parent, "  OPERANDS", 1024, 222, 200, 20))
 	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, 0, fontMono)
 	xrefLbl = panelLabel(parent, "Xrefs: —", 282, 770, 700, 24, fontMain)
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
@@ -163,6 +164,7 @@ func searchAOB() {
 		return
 	}
 	disasmOffset = hits[0] - hits[0]%thunder.RowBytes
+	setText(disasmTitle, fmt.Sprintf("%s  hit 0x%08X", filepath.Base(parsed.Path), hits[0]))
 	setText(resBox, fmt.Sprintf("AOB matches: %d found\r\nBase offset: 0x%08X\r\nLength: %d bytes\r\nSection: %s\r\n\r\n%s",
 		len(hits), hits[0], len(strings.Fields(pat)), sectionOf(hits[0]), pat))
 	disasmLog("NEXT", fmt.Sprintf("%d hits · pehla 0x%08X", len(hits), hits[0]))

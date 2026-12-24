@@ -120,18 +120,15 @@ func FormatRow(r Row) string {
 	if len(ascii) < RowBytes {
 		ascii += strings.Repeat(" ", RowBytes-len(ascii))
 	}
-	var ops []string
-	if len(r.Insts) > 0 && r.Insts[0].Ops != "" {
-		ops = append(ops, r.Insts[0].Ops)
-	}
-	for _, in := range r.Insts[1:] {
-		ops = append(ops, strings.TrimSpace(in.Mnem+" "+in.Ops))
-	}
-	mnem := ""
+	first := ""
+	var rest []string
 	if len(r.Insts) > 0 {
-		mnem = r.Insts[0].Mnem
+		first = strings.TrimSpace(r.Insts[0].Mnem + " " + r.Insts[0].Ops)
+		for _, in := range r.Insts[1:] {
+			rest = append(rest, strings.TrimSpace(in.Mnem+" "+in.Ops))
+		}
 	}
-	return fmt.Sprintf("0x%08X  %s| %s | %-12s %s", r.Offset, hex.String(), ascii, Clip(mnem, 10), Clip(strings.Join(ops, "; "), 26))
+	return fmt.Sprintf("0x%08X  %s| %s | %-24s %s", r.Offset, hex.String(), ascii, Clip(first, 24), Clip(strings.Join(rest, "; "), 26))
 }
 
 func Xrefs(data []byte, target int) []int {
@@ -200,7 +197,7 @@ func AOBHits(data []byte, pattern string) ([]int, error) {
 		}
 		if ok {
 			hits = append(hits, i)
-			if len(hits) >= 5000 {
+			if len(hits) >= 500 {
 				break
 			}
 		}
