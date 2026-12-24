@@ -1133,7 +1133,7 @@ func main() {
 
 	// Disasm pane (section row click yahan offset par lata hai).
 	disasmPanel := panelLabel(mainWin, "", 262, 126, 760, 760, fontMain)
-	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
+	disasmTitle = panelLabel(mainWin, "Disasm", 282, 186, 640, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
 	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 640, 585, 0, fontMono)
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
@@ -1152,9 +1152,9 @@ func main() {
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
-	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 186, 110, 24, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 402, 182, 500, 32, 500)
-	searchBtn := button(mainWin, "Search AOB", 912, 182, 140, 32, idSearchAOB, "primary")
+	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 144, 110, 24, fontMain)
+	edAOB = edit(mainWin, "48 8B ?? ??", 402, 140, 360, 32, 500)
+	searchBtn := button(mainWin, "Search AOB", 772, 140, 140, 32, idSearchAOB, "primary")
 	disasmGroup = append(disasmGroup, aobLabel, edAOB, searchBtn)
 	setPane("Inspector")
 	if flagPane != "" {
