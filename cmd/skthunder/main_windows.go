@@ -441,7 +441,12 @@ func setPane(pane string) {
 		}
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
-	setText(readyLabel, "v1.3   ●  Ready")
+	if parseMode && parsed != nil {
+		setText(readyLabel, fmt.Sprintf("risk %d/100 (%s) • %d sections",
+			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))
+	} else {
+		setText(readyLabel, "v1.3   ●  Ready")
+	}
 }
 
 func dummyPaneText(pane string) string {
@@ -1124,10 +1129,10 @@ func main() {
 	)
 
 	// Disasm pane (section row click yahan offset par lata hai).
-	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 560, fontMain)
+	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 1600, 375, 0, fontMono)
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 1600, 585, 0, fontMono)
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
@@ -1138,6 +1143,12 @@ func main() {
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
 	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1500, 912, 404, 22)
 
+	guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
+	guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
+	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 172, 1600, 160, 0, fontMain)
+	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
+		procShowWindow.Call(hw, swHide)
+	}
 	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 186, 110, 24, fontMain)
 	edAOB = edit(mainWin, "48 8B ?? ??", 402, 182, 500, 32, 500)
 	searchBtn := button(mainWin, "Search AOB", 912, 182, 140, 32, idSearchAOB, "primary")
