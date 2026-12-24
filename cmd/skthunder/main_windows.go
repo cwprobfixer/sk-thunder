@@ -442,7 +442,7 @@ func setPane(pane string) {
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
 	if parseMode && parsed != nil {
-		setText(readyLabel, fmt.Sprintf("risk %d/100 (%s) • %d sections",
+		setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))
 	} else {
 		setText(readyLabel, "v1.3   ●  Ready")
@@ -702,7 +702,7 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setPane("Inspector")
 	}
-	setText(readyLabel, fmt.Sprintf("risk %d/100 (%s) • %d sections",
+	setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 		info.RiskScore, strings.TrimSuffix(thunder.RiskLabel(info.RiskScore), " risk"), len(info.Sections)))
 }
 
@@ -978,8 +978,8 @@ func main() {
 	// Center header: title, subtitle, ? drawer, Export secondary, ek primary.
 	titleLabel = label(mainWin, "Inspector", 262, 54, 300, 34, fontTitle, colText, brushBg)
 	subtitleLabel = label(mainWin, subtitleText("Inspector"), 262, 90, 430, 22, fontSmall, colMuted, brushBg)
-	button(mainWin, "?", 916, 58, 42, 38, idGuideBtn, "secondary")
-	button(mainWin, "⇩  Export  ▾", 966, 58, 112, 38, idExportBtn, "secondary")
+	button(mainWin, "?", 1690, 58, 42, 38, idGuideBtn, "secondary")
+	button(mainWin, "⇩  Export  ▾", 1740, 58, 140, 38, idExportBtn, "secondary")
 	primaryBtn = button(mainWin, primaryText("Inspector"), 1438, 58, 132, 38, idPrimaryBtn, "primary")
 
 	// Empty state: file na ho to PE file kholo panel, dummy data uske baad.
@@ -1132,7 +1132,7 @@ func main() {
 	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 1600, 585, 0, fontMono)
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 720, 585, 0, fontMono)
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
