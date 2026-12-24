@@ -689,9 +689,8 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setPane("Inspector")
 	}
-	setText(readyLabel, fmt.Sprintf("v1.3   ●  Parse ho gaya: %s, risk %d/100 (%s), %d sections, %d DLL imports, TLS %d",
-		filepath.Base(info.Path), info.RiskScore, thunder.RiskLabel(info.RiskScore),
-		len(info.Sections), len(info.Imports), len(info.TLSCallbacks)))
+	setText(readyLabel, fmt.Sprintf("v1.3  ●  %s  •  risk %d/100  •  %d sections",
+		filepath.Base(info.Path), info.RiskScore, len(info.Sections)))
 }
 
 func applyStringRows(list []thunder.FoundString) {
@@ -1106,18 +1105,13 @@ func main() {
 	)
 
 	// Disasm pane (section row click yahan offset par lata hai).
+	disasmPanel := panelLabel(mainWin, "", 262, 126, 1588, 560, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 230, 1268, 420, 0, fontMono)
 	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
-	disasmGroup = []uintptr{
-		panelLabel(mainWin, "", 262, 126, 1308, 560, fontMain), disasmTitle,
-		edAOB, searchBtn, disasmBox,
-	}
-	// Panel baad me bana hai, controls ko upar lao warna chhup jate hain.
-	for _, hw := range []uintptr{disasmTitle, edAOB, searchBtn, disasmBox} {
-		procSetWindowPos.Call(hw, 0, 0, 0, 0, 0, 0x0003)
-	}
+	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1548, 420, 0, fontMono)
+	disasmGroup = []uintptr{disasmPanel, disasmTitle, edAOB, searchBtn, disasmBox}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
