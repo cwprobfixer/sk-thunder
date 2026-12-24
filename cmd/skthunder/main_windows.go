@@ -302,6 +302,7 @@ var (
 	guideTitle    uintptr
 	guideBox      uintptr
 	guideOpen     bool
+	stepsBox      uintptr
 	titleLabel    uintptr
 	subtitleLabel uintptr
 	primaryBtn    uintptr
@@ -898,11 +899,14 @@ func closeGuide() {
 
 func openGuideText(title, body string) {
 	if guideWin == 0 {
-		guideWin = createWindow("SKThunderGuide", "SK Thunder - Guide", wsOverlappedWindow, 240, 120, 780, 780, 0, 0)
+		guideWin = createWindow("SKThunderGuide", "SK Thunder - "+title, wsOverlappedWindow, 180, 80, 1180, 820, 0, 0)
 		if guideWin == 0 {
 			return
 		}
-		guideBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 16, 16, 730, 700, 0, fontMain)
+		guideBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 16, 16, 590, 740, 0, fontMain)
+		label(guideWin, "AGAR YE HO TO", 620, 16, 520, 28, fontTitle, colText, brushBg)
+		stepsBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 620, 52, 528, 704, 0, fontMain)
+		setText(stepsBox, stepsText())
 	}
 	setText(guideWin, "SK Thunder - "+title)
 	setText(guideBox, strings.ReplaceAll(body, "\n", "\r\n"))
@@ -910,6 +914,39 @@ func openGuideText(title, body string) {
 	procShowWindow.Call(guideWin, swShow)
 	procBringToTop.Call(guideWin)
 	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0))
+}
+
+func stepsText() string {
+	return strings.Join([]string{
+		"Har soorat ka apna agla qadam hai.",
+		"",
+		"AGAR 0 hits aaye",
+		"TO: pattern chhota karo, ya agli row shamil karo.",
+		"",
+		"AGAR 100 se zyada hits aaye",
+		"TO: pattern lamba karo, badalte bytes ?? karo.",
+		"",
+		"AGAR pattern samajh na aaye",
+		"TO: 0x hata do, har byte ke baad space rakho.",
+		"",
+		"AGAR hit sirf CC ya 90 padding pe ho",
+		"TO: agla asal instruction chuno, padding akele kaam nahi karti.",
+		"",
+		"AGAR hit kisi call ya jmp target pe ho",
+		"TO: us se agla offset chuno, warna doosre version me na milega.",
+		"",
+		"AGAR bilkul 1 hit bache",
+		"TO: Build AOB, Copy, phir patterns.json me daalo aur manifest hooks[] me naam likho.",
+		"",
+		"AGAR bytes text niklen (path, message)",
+		"TO: achay candidate hain, magar poora text lo, aadha nahi.",
+		"",
+		"AGAR tool ka version badal jaye",
+		"TO: wohi pattern dobara Search karo. 1 hit na mile to bundle unsupported likho.",
+		"",
+		"AGAR pata na chale ke kya karna hai",
+		"TO: SK AI panel dekho, wahan maujooda row ka analysis likha hota hai.",
+	}, "\r\n")
 }
 
 func openGuide() {
