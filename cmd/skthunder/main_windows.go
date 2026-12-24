@@ -1163,6 +1163,10 @@ func main() {
 	edAOB = edit(mainWin, "48 8B ?? ??", 402, 140, 360, 32, 500)
 	searchBtn := button(mainWin, "Search AOB", 772, 140, 140, 32, idSearchAOB, "primary")
 	disasmGroup = append(disasmGroup, aobLabel, edAOB, searchBtn)
+	xrefLbl := panelLabel(mainWin, "Xrefs: (koi nahi)", 282, 790, 600, 24, fontMain)
+	prevBtn := button(mainWin, "Prev Page", 282, 820, 110, 32, 601, "secondary")
+	nextBtn := button(mainWin, "Next Page", 402, 820, 110, 32, 602, "secondary")
+	disasmGroup = append(disasmGroup, xrefLbl, prevBtn, nextBtn)
 	setPane("Inspector")
 	if flagPane != "" {
 		setPane(flagPane)
