@@ -53,7 +53,7 @@ func TestP1ShellDummyData(t *testing.T) {
 	}
 	app, _ := OpenAt(t.TempDir())
 	status := app.StatusLine()
-	for _, part := range []string{"Autosave On", "Checkpoint", "Undo Depth", "Scope: Own projects only"} {
+	for _, part := range []string{"Autosave On", "Checkpoint", "Undo:", "Scope: Own projects only"} {
 		if !strings.Contains(status, part) {
 			t.Fatalf("status bar me %q nahi: %s", part, status)
 		}

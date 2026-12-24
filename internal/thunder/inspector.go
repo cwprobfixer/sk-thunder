@@ -197,7 +197,7 @@ func (a *App) StatusLine() string {
 	if a.WS.Flags["autosave"] {
 		auto = "On"
 	}
-	return fmt.Sprintf("Autosave %s    Checkpoint    Undo Depth %d    Scope: Own projects only",
+	return fmt.Sprintf("Autosave %s    Checkpoint: --    Undo: %d    Scope: Own projects only",
 		auto, len(a.WS.Undo))
 }
 
