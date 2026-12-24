@@ -45,7 +45,7 @@ func TestP1ShellDummyData(t *testing.T) {
 	}
 	for _, pane := range []string{"Inspector", "Disasm", "Strings", "Build Runner", "Test Deck", "Report", "Vault", "Handoff", "Packs", "Settings"} {
 		guide := PaneGuide(pane)
-		for _, part := range []string{"یہ خانہ کیا دکھاتا ہے؟", "کیسے پڑھنا ہے؟", "کب شک کرنا ہے؟"} {
+		for _, part := range []string{"Ye khana kya dikhata hai?", "Kaise parhna hai?", "Kab shak karna hai?"} {
 			if !strings.Contains(guide, part) {
 				t.Fatalf("%s guide me %q nahi", pane, part)
 			}

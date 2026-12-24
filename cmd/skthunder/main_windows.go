@@ -298,6 +298,10 @@ var (
 	app           *thunder.App
 	mainWin       uintptr
 	guideWin      uintptr
+	guidePanel    uintptr
+	guideTitle    uintptr
+	guideBox      uintptr
+	guideOpen     bool
 	titleLabel    uintptr
 	subtitleLabel uintptr
 	primaryBtn    uintptr
@@ -395,9 +399,8 @@ func subtitleText(pane string) string {
 }
 
 func setPane(pane string) {
-	if guideWin != 0 && pane != currentPane {
-		procDestroyWindow.Call(guideWin)
-		guideWin = 0
+	if guideOpen && pane != currentPane {
+		closeGuide()
 	}
 	currentPane = pane
 	setText(titleLabel, pane)
@@ -854,22 +857,33 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	return r
 }
 
-// ? drawer: har pane ki asli Urdu guide, right side drawer window.
-func openGuide() {
-	if guideWin != 0 {
-		procDestroyWindow.Call(guideWin)
-		guideWin = 0
+// ? drawer: pane header ke neeche inline panel, alag window nahi.
+func closeGuide() {
+	guideOpen = false
+	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
+		if hw != 0 {
+			procShowWindow.Call(hw, swHide)
+		}
 	}
-	guideWin = createWindow("SKThunderGuide", currentPane+" Guide ?", wsOverlappedWindow, 1080, 70, 500, 760, 0, 0)
-	if guideWin == 0 {
-		msgBox(mainWin, currentPane+" Guide ?", thunder.PaneGuide(currentPane))
+}
+
+func openGuide() {
+	if guideOpen {
+		closeGuide()
 		return
 	}
-	label(guideWin, currentPane+" Guide ?", 20, 16, 420, 30, fontTitle, colText, brushBg)
-	control(guideWin, "EDIT", thunder.PaneGuide(currentPane), wsBorder|esMultiline|esReadOnly|wsVScroll, 20, 58, 450, 610, 0, fontMain)
-	button(guideWin, "Band Karo", 20, 686, 160, 38, idGuideClose, "secondary")
-	procShowWindow.Call(guideWin, swShow)
-	procUpdateWindow.Call(guideWin)
+	if guidePanel == 0 {
+		guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
+		guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
+		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 172, 1600, 160, 0, fontMain)
+	}
+	setText(guideTitle, currentPane+" guide")
+	setText(guideBox, thunder.PaneGuide(currentPane))
+	guideOpen = true
+	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
+		procShowWindow.Call(hw, swShow)
+		procBringToTop.Call(hw)
+	}
 }
 
 func main() {
@@ -1112,10 +1126,10 @@ func main() {
 	// Disasm pane (section row click yahan offset par lata hai).
 	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 560, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
-	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
 	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1600, 420, 0, fontMono)
+	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
+	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
 	disasmGroup = []uintptr{disasmPanel, disasmTitle, edAOB, searchBtn, disasmBox}
 	for _, hw := range []uintptr{disasmTitle, edAOB, searchBtn, disasmBox} {
 		procBringToTop.Call(hw)
@@ -1147,6 +1161,9 @@ func main() {
 		r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if r == 0 {
 			break
+		}
+		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
+			closeGuide()
 		}
 		if m.message == 0x0100 && m.wParam == 'K' {
 			ks, _, _ := procGetKeyState.Call(0x11)
