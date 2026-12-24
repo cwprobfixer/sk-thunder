@@ -328,6 +328,7 @@ var (
 	flagFile      string
 	flagPane      string
 	flagHelp      bool
+	flagDecode    bool
 	parsed        *thunder.PEInfo
 	parsedStrings []thunder.FoundString
 	sectionRows   []uintptr
@@ -922,6 +923,8 @@ func main() {
 			}
 		case "-help":
 			flagHelp = true
+		case "-decode":
+			flagDecode = true
 		}
 	}
 	var err error
