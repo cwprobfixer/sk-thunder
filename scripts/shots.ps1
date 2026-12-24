@@ -1,11 +1,11 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
-if (-not ("U" -as [type])) { Add-Type @"
+if (-not ("SKU" -as [type])) { Add-Type @"
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
-public class U {
+public class SKU {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
@@ -17,12 +17,12 @@ public class U {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
 "@ }
-function Title { $sb = New-Object System.Text.StringBuilder 256; [void][U]::GetWindowText([U]::GetForegroundWindow(), $sb, 256); return $sb.ToString() }
+function Title { $sb = New-Object System.Text.StringBuilder 256; [void][SKU]::GetWindowText([SKU]::GetForegroundWindow(), $sb, 256); return $sb.ToString() }
 function Shot($name) {
   Start-Sleep -Milliseconds 800
-  $h = [U]::GetForegroundWindow()
-  $r = New-Object U+RECT
-  [void][U]::GetWindowRect($h, [ref]$r)
+  $h = [SKU]::GetForegroundWindow()
+  $r = New-Object SKU+RECT
+  [void][SKU]::GetWindowRect($h, [ref]$r)
   $w = $r.R - $r.L; $ht = $r.B - $r.T
   if ($w -le 0 -or $ht -le 0) { throw "window nahi mili" }
   $bmp = New-Object System.Drawing.Bitmap $w, $ht
@@ -34,10 +34,10 @@ function Shot($name) {
   Write-Host "shot:" $name
 }
 function Click($x, $y) {
-  [void][U]::SetCursorPos($x, $y)
+  [void][SKU]::SetCursorPos($x, $y)
   Start-Sleep -Milliseconds 200
-  [U]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
-  [U]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+  [SKU]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+  [SKU]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
 }
 go build -o out\skthunder.exe .\cmd\skthunder
 if ($LASTEXITCODE -ne 0) { throw "build fail" }
@@ -45,9 +45,9 @@ $p = Start-Process .\out\skthunder.exe -ArgumentList "-parse" -PassThru
 Start-Sleep -Seconds 3
 $p.Refresh()
 $h = $p.MainWindowHandle
-[void][U]::ShowWindow($h, 9)
-[void][U]::MoveWindow($h, 0, 0, 1600, 960, $true)
-[void][U]::SetForegroundWindow($h)
+[void][SKU]::ShowWindow($h, 9)
+[void][SKU]::MoveWindow($h, 0, 0, 1600, 960, $true)
+[void][SKU]::SetForegroundWindow($h)
 $opened = $false
 for ($i = 0; $i -lt 24; $i++) {
   Start-Sleep -Milliseconds 500
@@ -69,4 +69,5 @@ Click 1298 72
 Shot "drawer"
 explorer.exe (Resolve-Path .\shots).Path
 Write-Host "done"
+
 
