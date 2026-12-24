@@ -13,15 +13,15 @@ public class SKU {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
 "@ }
-function Title { $sb = New-Object System.Text.StringBuilder 256; [void][SKU]::GetWindowText([SKU]::GetForegroundWindow(), $sb, 256); return $sb.ToString() }
+function Cls { $sb = New-Object System.Text.StringBuilder 128; [void][SKU]::GetClassName([SKU]::GetForegroundWindow(), $sb, 128); return $sb.ToString() }
 function Shot($name) {
   Start-Sleep -Milliseconds 800
   $h = [SKU]::GetForegroundWindow()
-  $r = New-Object SKSKU+RECT
+  $r = New-Object SKU+RECT
   [void][SKU]::GetWindowRect($h, [ref]$r)
   $w = $r.R - $r.L; $ht = $r.B - $r.T
   if ($w -le 0 -or $ht -le 0) { throw "window nahi mili" }
@@ -48,18 +48,21 @@ $h = $p.MainWindowHandle
 [void][SKU]::ShowWindow($h, 9)
 [void][SKU]::MoveWindow($h, 0, 0, 1600, 960, $true)
 [void][SKU]::SetForegroundWindow($h)
+Start-Sleep -Milliseconds 800
+Click 303 195
 $opened = $false
 for ($i = 0; $i -lt 24; $i++) {
   Start-Sleep -Milliseconds 500
-  if ((Title) -match "Open|Kholo|Openen") { $opened = $true; break }
+  if ((Cls) -eq "#32770") { $opened = $true; break }
 }
-if (-not $opened) { throw "file dialog 12 second me nahi khula" }
+if (-not $opened) { throw "file dialog nahi khula" }
+Start-Sleep -Milliseconds 500
 [System.Windows.Forms.SendKeys]::SendWait("D:\SKThunder\out\skthunder.exe")
 Start-Sleep -Milliseconds 600
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 for ($i = 0; $i -lt 20; $i++) {
   Start-Sleep -Milliseconds 400
-  if (-not ((Title) -match "Open|Kholo|Openen")) { break }
+  if ((Cls) -ne "#32770") { break }
 }
 Start-Sleep -Seconds 6
 Shot "loaded"
@@ -67,8 +70,12 @@ Click 700 335
 Shot "disasm"
 Click 1298 72
 Shot "drawer"
-explorer.exe (Resolve-Path .\shots).Path
-Write-Host "done"
-
-
-
+$d = (Resolve-Path .\shots).Path
+$list = New-Object System.Collections.Specialized.StringCollection
+$list.Add($d + "\disasm.png")
+$list.Add($d + "\drawer.png")
+[System.Windows.Forms.Clipboard]::SetFileDropList($list)
+$p.CloseMainWindow() | Out-Null
+Start-Sleep -Seconds 2
+if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+Write-Host "DONE - dono images clipboard me hain, chat me Ctrl+V karo"
