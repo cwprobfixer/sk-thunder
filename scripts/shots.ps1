@@ -21,7 +21,7 @@ function Title { $sb = New-Object System.Text.StringBuilder 256; [void][SKU]::Ge
 function Shot($name) {
   Start-Sleep -Milliseconds 800
   $h = [SKU]::GetForegroundWindow()
-  $r = New-Object SKU+RECT
+  $r = New-Object SKSKU+RECT
   [void][SKU]::GetWindowRect($h, [ref]$r)
   $w = $r.R - $r.L; $ht = $r.B - $r.T
   if ($w -le 0 -or $ht -le 0) { throw "window nahi mili" }
@@ -69,5 +69,6 @@ Click 1298 72
 Shot "drawer"
 explorer.exe (Resolve-Path .\shots).Path
 Write-Host "done"
+
 
 
