@@ -890,27 +890,25 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 // ? drawer: pane header ke neeche inline panel, alag window nahi.
 func closeGuide() {
 	guideOpen = false
-
-	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
-		if hw != 0 {
-			procShowWindow.Call(hw, swHide)
-		}
+	if guideWin != 0 {
+		procDestroyWindow.Call(guideWin)
+		guideWin = 0
 	}
 }
 
 func openGuideText(title, body string) {
-	if guidePanel == 0 {
-		guidePanel = panelLabel(mainWin, "", 1022, 126, 320, 760, fontMain)
-		guideTitle = panelLabel(mainWin, "", 1042, 138, 280, 28, fontMain)
-		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1042, 172, 280, 690, 0, fontMain)
+	if guideWin == 0 {
+		guideWin = createWindow("SKThunderGuide", "SK Thunder - Guide", wsOverlappedWindow, 240, 120, 780, 780, 0, 0)
+		if guideWin == 0 {
+			return
+		}
+		guideBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 16, 16, 730, 700, 0, fontMain)
 	}
-	setText(guideTitle, title)
+	setText(guideWin, "SK Thunder - "+title)
 	setText(guideBox, strings.ReplaceAll(body, "\n", "\r\n"))
 	guideOpen = true
-	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
-		procShowWindow.Call(hw, swShow)
-		procBringToTop.Call(hw)
-	}
+	procShowWindow.Call(guideWin, swShow)
+	procBringToTop.Call(guideWin)
 	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0))
 }
 

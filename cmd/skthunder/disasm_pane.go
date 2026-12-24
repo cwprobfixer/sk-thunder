@@ -262,6 +262,7 @@ func explainText() string {
 		}
 		b = append(b, "", fmt.Sprintf("Row %d chuni hui hai, offset 0x%08X.", disasmSel+1, row))
 		b = append(b, analyseAOB(parsed.Data, row, end)...)
+		b = append(b, observe(parsed.Data, row, end)...)
 	case lastErr != "":
 		b = append(b, "", "Pattern samajh nahi aaya: "+lastErr)
 		b = append(b, "", "Suggestion:", " - 0x hata do, sirf hex bytes ya ?? likho", " - masalan: 48 8B ?? ??", " - har byte ke beech space rakho")
@@ -373,4 +374,23 @@ func disasmGuide() string {
 		"Ghaltiyan",
 		"0x chal jata hai magar space zaroori hai. 0 hits ka matlab pattern file me nahi. 100 se zyada hits ka matlab pattern chhota hai.",
 	}, "\r\n")
+}
+
+func observe(data []byte, from, to int) []string {
+	var out []string
+	printable := 0
+	for i := from; i < to && i < len(data); i++ {
+		if data[i] >= 32 && data[i] < 127 {
+			printable++
+		}
+	}
+	if printable >= 8 {
+		out = append(out, "", "Is row me text dikh raha hai:")
+		out = append(out, "  "+strings.TrimSpace(string(data[from:to])))
+		out = append(out, "Text wale bytes aksar stable hote hain, pattern ke liye achay hain.")
+	}
+	if s := sectionOf(from); s != "-" {
+		out = append(out, "", "Section: "+s)
+	}
+	return out
 }
