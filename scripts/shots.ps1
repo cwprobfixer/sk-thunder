@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
-Add-Type @"
+if (-not ("U" -as [type])) { Add-Type @"
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -16,7 +16,7 @@ public class U {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
-"@
+"@ }
 function Title { $sb = New-Object System.Text.StringBuilder 256; [void][U]::GetWindowText([U]::GetForegroundWindow(), $sb, 256); return $sb.ToString() }
 function Shot($name) {
   Start-Sleep -Milliseconds 800
@@ -69,3 +69,4 @@ Click 1298 72
 Shot "drawer"
 explorer.exe (Resolve-Path .\shots).Path
 Write-Host "done"
+
