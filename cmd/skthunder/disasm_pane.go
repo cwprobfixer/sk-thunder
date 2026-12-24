@@ -263,6 +263,7 @@ func explainText() string {
 		b = append(b, "", fmt.Sprintf("Row %d chuni hui hai, offset 0x%08X.", disasmSel+1, row))
 		b = append(b, analyseAOB(parsed.Data, row, end)...)
 		b = append(b, observe(parsed.Data, row, end)...)
+		b = append(b, confidence(parsed.Data, row, end)...)
 	case lastErr != "":
 		b = append(b, "", "Pattern samajh nahi aaya: "+lastErr)
 		b = append(b, "", "Suggestion:", " - 0x hata do, sirf hex bytes ya ?? likho", " - masalan: 48 8B ?? ??", " - har byte ke beech space rakho")
@@ -283,6 +284,9 @@ func explainText() string {
 		b = append(b, "", fmt.Sprintf("Base offset 0x%08X, length %d bytes, section %s.", disasmHits[0], len(strings.Fields(lastPat)), sectionOf(disasmHits[0])))
 	default:
 		b = append(b, "", "Abhi kuch nahi chala.", "AOB box me pattern likho aur Search AOB dabao, ya kisi row pe click karo.")
+	}
+	if parsed != nil {
+		b = append(b, "", "Faisla hit count aur 3 version test se karo.")
 	}
 	return strings.Join(b, "\r\n")
 }
@@ -391,6 +395,41 @@ func observe(data []byte, from, to int) []string {
 	}
 	if s := sectionOf(from); s != "-" {
 		out = append(out, "", "Section: "+s)
+	}
+	return out
+}
+
+func confidence(data []byte, from, to int) []string {
+	var out []string
+	sec := sectionOf(from)
+	exec := false
+	if parsed != nil {
+		for _, s := range parsed.Sections {
+			if s.Name == sec {
+				exec = s.Executable
+			}
+		}
+	}
+	rel, pad := 0, 0
+	for i := from; i < to && i < len(data); i++ {
+		c := data[i]
+		if c == 0xE8 || c == 0xE9 || c == 0xEB || (c >= 0x70 && c <= 0x7F) {
+			rel++
+		}
+		if c == 0xCC || c == 0x90 {
+			pad++
+		}
+	}
+	n := to - from
+	switch {
+	case !exec:
+		out = append(out, "", "YAKEEN: KAMZOR - ye section code nahi hai, decode galat ho sakta hai.")
+	case n > 0 && pad > n/2:
+		out = append(out, "", "YAKEEN: KAMZOR - row zyada tar padding hai.")
+	case rel > 0:
+		out = append(out, "", "YAKEEN: ANDAZA - relative bytes hain, ?? karne ke baad dobara check karo.")
+	default:
+		out = append(out, "", "YAKEEN: ACHAY - koi relative byte nahi, magar test phir bhi zaroori hai.")
 	}
 	return out
 }
