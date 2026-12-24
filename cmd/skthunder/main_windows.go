@@ -1132,7 +1132,7 @@ func main() {
 	)
 
 	// Disasm pane (section row click yahan offset par lata hai).
-	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
+	disasmPanel := panelLabel(mainWin, "", 262, 126, 760, 760, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
 	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 640, 585, 0, fontMono)
