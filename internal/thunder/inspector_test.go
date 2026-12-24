@@ -66,7 +66,7 @@ func TestInspectorDeepOwnDemo(t *testing.T) {
 	if len(groups) != 4 || groups[0].Group != "Analysis" || groups[3].Group != "Keep" {
 		t.Fatalf("sidebar groups ghalat: %+v", groups)
 	}
-	if !strings.Contains(app.StatusLine(), "Undo Depth") || !strings.Contains(app.StatusLine(), "Scope:") {
+	if !strings.Contains(app.StatusLine(), "Undo:") || !strings.Contains(app.StatusLine(), "Scope:") {
 		t.Fatal("status line adhoori")
 	}
 }
