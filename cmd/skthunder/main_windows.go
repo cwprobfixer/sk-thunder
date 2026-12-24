@@ -879,9 +879,9 @@ func openGuide() {
 		return
 	}
 	if guidePanel == 0 {
-		guidePanel = panelLabel(mainWin, "", 1580, 126, 320, 760, fontMain)
-		guideTitle = panelLabel(mainWin, "", 1600, 138, 280, 28, fontMain)
-		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1600, 172, 280, 690, 0, fontMain)
+		guidePanel = panelLabel(mainWin, "", 1022, 126, 320, 760, fontMain)
+		guideTitle = panelLabel(mainWin, "", 1042, 138, 280, 28, fontMain)
+		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1042, 172, 280, 690, 0, fontMain)
 	}
 	setText(guideTitle, currentPane+" guide")
 	setText(guideBox, strings.ReplaceAll(thunder.PaneGuide(currentPane), "\n", "\r\n"))
@@ -1146,9 +1146,9 @@ func main() {
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
 	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1500, 912, 404, 22)
 
-	guidePanel = panelLabel(mainWin, "", 1580, 126, 320, 760, fontMain)
-	guideTitle = panelLabel(mainWin, "", 1600, 138, 280, 28, fontMain)
-	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1600, 172, 280, 690, 0, fontMain)
+	guidePanel = panelLabel(mainWin, "", 1022, 126, 320, 760, fontMain)
+	guideTitle = panelLabel(mainWin, "", 1042, 138, 280, 28, fontMain)
+	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1042, 172, 280, 690, 0, fontMain)
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
