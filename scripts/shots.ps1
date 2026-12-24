@@ -3,6 +3,7 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public class U {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -12,9 +13,11 @@ public class U {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
 "@
+function Title { $sb = New-Object System.Text.StringBuilder 256; [void][U]::GetWindowText([U]::GetForegroundWindow(), $sb, 256); return $sb.ToString() }
 function Shot($name) {
   Start-Sleep -Milliseconds 800
   $h = [U]::GetForegroundWindow()
@@ -32,7 +35,7 @@ function Shot($name) {
 }
 function Click($x, $y) {
   [void][U]::SetCursorPos($x, $y)
-  Start-Sleep -Milliseconds 150
+  Start-Sleep -Milliseconds 200
   [U]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
   [U]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
 }
@@ -45,14 +48,24 @@ $h = $p.MainWindowHandle
 [void][U]::ShowWindow($h, 9)
 [void][U]::MoveWindow($h, 0, 0, 1600, 960, $true)
 [void][U]::SetForegroundWindow($h)
-Start-Sleep -Seconds 1
+$opened = $false
+for ($i = 0; $i -lt 24; $i++) {
+  Start-Sleep -Milliseconds 500
+  if ((Title) -match "Open|Kholo|Openen") { $opened = $true; break }
+}
+if (-not $opened) { throw "file dialog 12 second me nahi khula" }
 [System.Windows.Forms.SendKeys]::SendWait("D:\SKThunder\out\skthunder.exe")
-Start-Sleep -Milliseconds 400
+Start-Sleep -Milliseconds 600
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-Start-Sleep -Seconds 5
+for ($i = 0; $i -lt 20; $i++) {
+  Start-Sleep -Milliseconds 400
+  if (-not ((Title) -match "Open|Kholo|Openen")) { break }
+}
+Start-Sleep -Seconds 6
+Shot "loaded"
 Click 700 335
 Shot "disasm"
 Click 1298 72
 Shot "drawer"
 explorer.exe (Resolve-Path .\shots).Path
-Write-Host "done - shots folder khul gaya"
+Write-Host "done"
