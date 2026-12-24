@@ -155,7 +155,7 @@ func BytePreview(data []byte, offset, n int) string {
 		}
 		lines = append(lines, fmt.Sprintf("0x%08X  |  %-47s  |  %s", i, strings.Join(hex, " "), string(ascii)))
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\r\n")
 }
 
 // parsePEFile debug/pe se validate karke parsePE chalata hai. Panic recover
