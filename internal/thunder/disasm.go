@@ -1,29 +1,28 @@
 package thunder
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
 
-// DecodeLine ek instruction ka bunyaadi decode hai, file bytes par.
+	"golang.org/x/arch/x86/x86asm"
+)
+
+// DecodeLine asli x86 decode hai, file bytes par, koi process nahi.
 func DecodeLine(data []byte, offset int) string {
 	if offset < 0 || offset >= len(data) {
 		return ""
 	}
-	b := data[offset]
-	name := map[byte]string{0x90: "nop", 0xC3: "ret", 0x55: "push rbp", 0x48: "mov (rex.w)", 0xE8: "call", 0xE9: "jmp", 0x74: "je", 0x75: "jne", 0xCC: "int3", 0xFF: "call/jmp indirect"}[b]
-	if name == "" {
-		name = fmt.Sprintf("db 0x%02X", b)
-	}
-	end := offset + 8
-	if end > len(data) {
-		end = len(data)
+	inst, err := x86asm.Decode(data[offset:], 64)
+	if err != nil || inst.Len == 0 {
+		return fmt.Sprintf("0x%08X  %02X                       db 0x%02X", offset, data[offset], data[offset])
 	}
 	raw := ""
-	for _, x := range data[offset:end] {
+	for _, x := range data[offset : offset+inst.Len] {
 		raw += fmt.Sprintf("%02X ", x)
 	}
-	return fmt.Sprintf("0x%08X  %-24s %s", offset, raw, name)
+	return fmt.Sprintf("0x%08X  %-24s %s", offset, strings.TrimSpace(raw), x86asm.GoSyntax(inst, uint64(offset), nil))
 }
 
-// Xrefs file bytes scan se jmp/call target offset par.
 func Xrefs(data []byte, target int) []int {
 	var out []int
 	for i := 0; i+5 <= len(data); i++ {
@@ -37,7 +36,6 @@ func Xrefs(data []byte, target int) []int {
 	return out
 }
 
-// PageCount 4096 bytes per page.
 func PageCount(n int) int {
 	if n <= 0 {
 		return 0
