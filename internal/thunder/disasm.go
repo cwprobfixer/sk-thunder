@@ -20,7 +20,7 @@ func DecodeLine(data []byte, offset int) string {
 	for _, x := range data[offset : offset+inst.Len] {
 		raw += fmt.Sprintf("%02X ", x)
 	}
-	return fmt.Sprintf("0x%08X  %-24s %s", offset, strings.TrimSpace(raw), x86asm.GoSyntax(inst, uint64(offset), nil))
+	return fmt.Sprintf("0x%08X  %-24s %s", offset, strings.TrimSpace(raw), x86asm.IntelSyntax(inst, uint64(offset), nil))
 }
 
 func Xrefs(data []byte, target int) []int {
