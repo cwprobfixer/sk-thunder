@@ -865,9 +865,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 // ? drawer: pane header ke neeche inline panel, alag window nahi.
 func closeGuide() {
 	guideOpen = false
-	if disasmBox != 0 {
-		procSetWindowPos.Call(disasmBox, 0, 282, 275, 720, 585, 0x0004)
-	}
+
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		if hw != 0 {
 			procShowWindow.Call(hw, swHide)
@@ -881,9 +879,9 @@ func openGuide() {
 		return
 	}
 	if guidePanel == 0 {
-		guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
-		guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
-		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 172, 1600, 160, 0, fontMain)
+		guidePanel = panelLabel(mainWin, "", 1580, 126, 320, 760, fontMain)
+		guideTitle = panelLabel(mainWin, "", 1600, 138, 280, 28, fontMain)
+		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1600, 172, 280, 690, 0, fontMain)
 	}
 	setText(guideTitle, currentPane+" guide")
 	setText(guideBox, strings.ReplaceAll(thunder.PaneGuide(currentPane), "\n", "\r\n"))
@@ -893,9 +891,7 @@ func openGuide() {
 		procBringToTop.Call(hw)
 	}
 	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0)) // EM_SETSEL deselect
-	if disasmBox != 0 {
-		procSetWindowPos.Call(disasmBox, 0, 282, 495, 720, 365, 0x0004)
-	}
+
 }
 
 func main() {
@@ -1150,9 +1146,9 @@ func main() {
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
 	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1500, 912, 404, 22)
 
-	guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
-	guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
-	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 172, 1600, 160, 0, fontMain)
+	guidePanel = panelLabel(mainWin, "", 1580, 126, 320, 760, fontMain)
+	guideTitle = panelLabel(mainWin, "", 1600, 138, 280, 28, fontMain)
+	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1600, 172, 280, 690, 0, fontMain)
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
