@@ -21,6 +21,7 @@ var (
 	explainBox uintptr
 	lastPat      string
 	lastErr      string
+	disasmSel    int
 	logLines     []string
 )
 
@@ -144,6 +145,7 @@ func disasmPage(dir int) {
 		next = ((len(parsed.Data)-1)/step)*step
 	}
 	disasmOffset = next
+	disasmSel = -1
 	renderDisasm()
 }
 
@@ -203,12 +205,14 @@ func buildAOBFromSelection() {
 func selFromSelection() {
 	line, _, _ := procSendMessageW.Call(disasmBox, 0x00C9, ^uintptr(0), 0)
 	n := int(int32(line))
+	disasmSel = n
 	if n < 0 {
 		return
 	}
 	off := disasmOffset + n*thunder.RowBytes
 	setText(countLbl, fmt.Sprintf("Row %d - 0x%08X", n+1, off))
 	setText(readyLabel, fmt.Sprintf("v1.3  -  row %d - 0x%08X - %s", n+1, off, sectionOf(off)))
+	setText(explainBox, explainText())
 }
 
 func explainText() string {
@@ -217,6 +221,14 @@ func explainText() string {
 		return strings.Join(append(b, "", "Abhi koi file nahi khuli.", "Inspector me PE file kholo, phir wapas aao."), "\r\n")
 	}
 	switch {
+	case disasmSel >= 0 && lastErr == "":
+		row := disasmOffset + disasmSel*thunder.RowBytes
+		end := row + thunder.RowBytes
+		if end > len(parsed.Data) {
+			end = len(parsed.Data)
+		}
+		b = append(b, "", fmt.Sprintf("Row %d chuni hui hai, offset 0x%08X.", disasmSel+1, row))
+		b = append(b, analyseAOB(parsed.Data, row, end)...)
 	case lastErr != "":
 		b = append(b, "", "Pattern samajh nahi aaya: "+lastErr)
 		b = append(b, "", "Suggestion:", " - 0x hata do, sirf hex bytes ya ?? likho", " - masalan: 48 8B ?? ??", " - har byte ke beech space rakho")
@@ -238,4 +250,34 @@ func explainText() string {
 		b = append(b, "", "Abhi kuch nahi chala.", "AOB box me pattern likho aur Search AOB dabao, ya kisi row pe click karo.")
 	}
 	return strings.Join(b, "\r\n")
+}
+
+func analyseAOB(data []byte, from, to int) []string {
+	out := []string{"", "Achay pattern ke liye:",
+		" - 2 se 3 instructions chuno, 8 se 16 bytes",
+		" - relative call/jump ke bytes ?? karo, warna doosre version me nahi milenge",
+		" - pattern kisi call target ki shuruaat se na lo",
+		" - Build AOB dabao, phir ?? wale bytes khud check karo",
+		" - Search AOB se pakka karo ke sirf 1 hit rehta hai"}
+	rel, pad := 0, 0
+	for i := from; i < to && i < len(data); i++ {
+		c := data[i]
+		if c == 0xE8 || c == 0xE9 || c == 0xEB || (c >= 0x70 && c <= 0x7F) {
+			rel++
+		}
+		if c == 0xCC || c == 0x90 {
+			pad++
+		}
+	}
+	n := to - from
+	if rel > 0 {
+		out = append(out, fmt.Sprintf("Is row me %d relative opcode hain, inhe ?? karo.", rel))
+	}
+	if n > 0 && pad > n/2 {
+		out = append(out, "Row zyada tar padding (CC/90) hai, akeli kaam nahi karegi.")
+	}
+	if n < 8 {
+		out = append(out, "8 se kam bytes hain, agli row bhi shamil karo.")
+	}
+	return out
 }
