@@ -1,4 +1,4 @@
-//go:build windows
+﻿//go:build windows
 
 // SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
@@ -442,7 +442,9 @@ func setPane(pane string) {
 		}
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
-	if parseMode && parsed != nil {
+	if pane == "Disasm" {
+		setText(readyLabel, disasmStatusText())
+	} else if parseMode && parsed != nil {
 		setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))
 	} else {
@@ -485,8 +487,8 @@ func onCommand(id int) {
 			sec := parsed.Sections[id-idSectionBase]
 			setPane("Disasm")
 			setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(parsed.Path), sec.Name, sec.RawPtr))
-			setText(disasmBox, thunder.BytePreview(parsed.Data, int(sec.RawPtr), 256)+
-				"\n\nOffset + byte preview hai, asal Disasm P3 me aayega. Read-only.")
+			disasmOffset = int(sec.RawPtr)
+			renderDisasm()
 			return
 		}
 		s := thunder.DummySections[id-idSectionBase]
@@ -533,6 +535,14 @@ func onCommand(id int) {
 		setText(edAOB, pattern)
 		setText(disasmTitle, "Disasm — AOB from string")
 		setText(disasmBox, "AOB pattern: "+pattern+"\nString: "+thunder.DummyStrings[selectedStr].Value+"\n\nDummy data — asal search baad wale phase me.")
+	case id == idSearchAOB:
+		searchAOB()
+	case id == 601:
+		disasmPage(-1)
+	case id == 602:
+		disasmPage(1)
+	case id == 603:
+		buildAOBFromSelection()
 	case id == idGuideBtn:
 		openGuide()
 	case id == idExportBtn:
@@ -696,11 +706,8 @@ func applyParsed(info *thunder.PEInfo) {
 	if len(info.Sections) > 0 {
 		sec := info.Sections[0]
 		setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(info.Path), sec.Name, sec.RawPtr))
-		if flagDecode {
-			setText(disasmBox, thunder.DecodePreview(info.Data, int(sec.RawPtr), 512))
-		} else {
-			setText(disasmBox, thunder.BytePreview(info.Data, int(sec.RawPtr), 512))
-		}
+		disasmOffset = int(sec.RawPtr)
+		renderDisasm()
 	}
 	if flagPane != "" {
 		setPane(flagPane)
@@ -1138,12 +1145,7 @@ func main() {
 		mutedLabel(mainWin, "TLS callbacks run before the entry point. Review before dynamic analysis.", 1112, 752, 440, 22),
 	)
 
-	// Disasm pane (section row click yahan offset par lata hai).
-	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
-	disasmTitle = panelLabel(mainWin, "Disasm", 282, 186, 640, 28, fontMain)
-	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 950, 500, 0, fontMono)
-	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
+	buildDisasmPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
@@ -1159,14 +1161,6 @@ func main() {
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
-	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 144, 110, 24, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 402, 140, 360, 32, 500)
-	searchBtn := button(mainWin, "Search AOB", 772, 140, 140, 32, idSearchAOB, "primary")
-	disasmGroup = append(disasmGroup, aobLabel, edAOB, searchBtn)
-	xrefLbl := panelLabel(mainWin, "Xrefs: (koi nahi)", 282, 790, 600, 24, fontMain)
-	prevBtn := button(mainWin, "Prev Page", 282, 820, 110, 32, 601, "secondary")
-	nextBtn := button(mainWin, "Next Page", 402, 820, 110, 32, 602, "secondary")
-	disasmGroup = append(disasmGroup, xrefLbl, prevBtn, nextBtn)
 	setPane("Inspector")
 	if flagPane != "" {
 		setPane(flagPane)

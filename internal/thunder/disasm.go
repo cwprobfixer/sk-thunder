@@ -2,6 +2,7 @@
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"golang.org/x/arch/x86/x86asm"
@@ -12,16 +13,15 @@ const (
 	PageSize = 4096
 )
 
-// Inst ek instruction hai. Cont = row boundary cross karti hai.
 type Inst struct {
 	Offset  int
 	Bytes   []byte
-	Text    string
+	Mnem    string
+	Ops     string
 	Invalid bool
 	Cont    bool
 }
 
-// Row ek fixed 16-byte line hai.
 type Row struct {
 	Offset int
 	Bytes  []byte
@@ -29,22 +29,39 @@ type Row struct {
 	Insts  []Inst
 }
 
+// Clip text ko n rune pe kaat deta hai.
+func Clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	if n <= 1 {
+		return string(r[:n])
+	}
+	return string(r[:n-1]) + "…"
+}
+
 func decodeOne(data []byte, off int) Inst {
 	if off < 0 || off >= len(data) {
-		return Inst{Offset: off, Invalid: true}
+		return Inst{Offset: off, Invalid: true, Mnem: "db", Ops: "??"}
 	}
 	inst, err := x86asm.Decode(data[off:], 64)
 	if err != nil || inst.Len == 0 {
-		return Inst{Offset: off, Bytes: data[off : off+1], Text: fmt.Sprintf("db 0x%02X", data[off]), Invalid: true}
+		return Inst{Offset: off, Bytes: data[off : off+1], Mnem: "db",
+			Ops: fmt.Sprintf("0x%02X", data[off]), Invalid: true}
 	}
 	n := inst.Len
 	if off+n > len(data) {
 		n = len(data) - off
 	}
-	return Inst{Offset: off, Bytes: data[off : off+n], Text: x86asm.IntelSyntax(inst, uint64(off), nil)}
+	text := x86asm.IntelSyntax(inst, uint64(off), nil)
+	mnem, ops := text, ""
+	if i := strings.IndexByte(text, ' '); i >= 0 {
+		mnem, ops = text[:i], strings.TrimSpace(text[i+1:])
+	}
+	return Inst{Offset: off, Bytes: data[off : off+n], Mnem: mnem, Ops: ops}
 }
 
-// DecodeRows fixed 16-byte rows deta hai. start row boundary pe snap hota hai.
 func DecodeRows(data []byte, start, rows int) []Row {
 	if start < 0 {
 		start = 0
@@ -90,7 +107,6 @@ func DecodeRows(data []byte, start, rows int) []Row {
 	return out
 }
 
-// FormatRow ek row ko fixed-width text line me deta hai.
 func FormatRow(r Row) string {
 	var hex strings.Builder
 	for j := 0; j < RowBytes; j++ {
@@ -100,15 +116,21 @@ func FormatRow(r Row) string {
 			hex.WriteString("   ")
 		}
 	}
-	var inst strings.Builder
-	for _, in := range r.Insts {
-		inst.WriteString(in.Text)
-		inst.WriteString("; ")
+	ascii := r.ASCII
+	if len(ascii) < RowBytes {
+		ascii += strings.Repeat(" ", RowBytes-len(ascii))
 	}
-	return fmt.Sprintf("0x%08X | %s| %-16s | %s", r.Offset, hex.String(), r.ASCII, strings.TrimSuffix(inst.String(), "; "))
+	var ops []string
+	for _, in := range r.Insts {
+		ops = append(ops, strings.TrimSpace(in.Mnem+" "+in.Ops))
+	}
+	mnem := ""
+	if len(r.Insts) > 0 {
+		mnem = r.Insts[0].Mnem
+	}
+	return fmt.Sprintf("0x%08X  %s| %s | %-12s %s", r.Offset, hex.String(), ascii, Clip(mnem, 12), Clip(strings.Join(ops, "; "), 46))
 }
 
-// Xrefs call, jmp aur jcc dono dekhta hai.
 func Xrefs(data []byte, target int) []int {
 	var out []int
 	for i := 0; i < len(data); i++ {
@@ -142,6 +164,47 @@ func Xrefs(data []byte, target int) []int {
 	return out
 }
 
+// AOBHits pattern ke hits deta hai, 5000 cap.
+func AOBHits(data []byte, pattern string) ([]int, error) {
+	parts := strings.Fields(strings.TrimSpace(pattern))
+	if len(parts) == 0 {
+		return nil, fmt.Errorf("AOB pattern likho, masalan: 48 8B ?? ??")
+	}
+	type pb struct {
+		val  byte
+		wild bool
+	}
+	pat := make([]pb, 0, len(parts))
+	for _, p := range parts {
+		if p == "??" || p == "?" {
+			pat = append(pat, pb{wild: true})
+			continue
+		}
+		v, err := strconv.ParseUint(p, 16, 8)
+		if err != nil {
+			return nil, fmt.Errorf("byte %d pe ghalat token: %s", len(pat)+1, p)
+		}
+		pat = append(pat, pb{val: byte(v)})
+	}
+	var hits []int
+	for i := 0; i+len(pat) <= len(data); i++ {
+		ok := true
+		for j, p := range pat {
+			if !p.wild && data[i+j] != p.val {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			hits = append(hits, i)
+			if len(hits) >= 5000 {
+				break
+			}
+		}
+	}
+	return hits, nil
+}
+
 func PageCount(n int) int {
 	if n <= 0 {
 		return 0
@@ -149,15 +212,14 @@ func PageCount(n int) int {
 	return (n + PageSize - 1) / PageSize
 }
 
-// DecodeLine ek offset pe ek line, purane callers ke liye.
 func DecodeLine(data []byte, offset int) string {
 	if offset < 0 || offset >= len(data) {
 		return ""
 	}
-	return decodeOne(data, offset).Text
+	in := decodeOne(data, offset)
+	return strings.TrimSpace(in.Mnem + " " + in.Ops)
 }
 
-// DecodePreview row-based preview, purane callers ke liye.
 func DecodePreview(data []byte, offset, n int) string {
 	rows := DecodeRows(data, offset, (n+RowBytes-1)/RowBytes)
 	lines := make([]string, 0, len(rows))
