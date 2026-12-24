@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"skthunder/internal/thunder"
@@ -22,6 +23,10 @@ var (
 	lastPat      string
 	lastErr      string
 	disasmSel    int
+	hitIdx        int
+	prevBtn       uintptr
+	nextBtn       uintptr
+	jumpBox       uintptr
 	logLines     []string
 )
 
@@ -44,20 +49,27 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
+	panelLabel(parent, "Jump", 950, 188, 40, 24, fontMain)
+	jumpBox = edit(parent, "", 996, 184, 110, 30, 607)
+	goBtn := button(parent, "Go", 1112, 184, 50, 30, 608, "secondary")
+	disasmGroup = append(disasmGroup, jumpBox, goBtn)
 	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
 	xrefLbl = panelLabel(parent, "Xrefs: —", 282, 770, 700, 24, fontMain)
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
-	prev := button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
-	next := button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
+	prevBtn = button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
+	nextBtn = button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
 	panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
 	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 240, 0, fontMono)
 	panelLabel(parent, "SK AI - MADAD", 1272, 420, 300, 24, fontMain)
-	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 362, 0, fontSmall)
+	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 330, 0, fontSmall)
+	copyBtn := button(parent, "Copy", 1272, 784, 90, 26, 605, "secondary")
+	guideBtn := button(parent, "Poori guide", 1372, 784, 120, 26, 606, "secondary")
+	disasmGroup = append(disasmGroup, copyBtn, guideBtn)
 	setText(explainBox, explainText())
 	disasmGroup = append(disasmGroup, explainBox)
-	disasmGroup = append(disasmGroup, disasmBox, xrefLbl, countLbl, prev, next, logBox, resPanel, resBox)
+	disasmGroup = append(disasmGroup, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resBox)
 }
 
 func disasmLog(kind, msg string) {
@@ -127,6 +139,20 @@ func renderDisasm() {
 		}
 		setText(xrefLbl, fmt.Sprintf("Xrefs (%d): %s", len(xr), strings.Join(parts, "  ")))
 	}
+	if prevBtn != 0 {
+		if disasmOffset <= 0 {
+			procEnableWindow.Call(prevBtn, 0)
+		} else {
+			procEnableWindow.Call(prevBtn, 1)
+		}
+	}
+	if nextBtn != 0 {
+		if end >= len(data) {
+			procEnableWindow.Call(nextBtn, 0)
+		} else {
+			procEnableWindow.Call(nextBtn, 1)
+		}
+	}
 	if readyLabel != 0 {
 		setText(readyLabel, disasmStatusText())
 	}
@@ -167,6 +193,7 @@ func searchAOB() {
 		return
 	}
 	disasmHits = hits
+	hitIdx = 0
 	lastErr = ""
 	if len(hits) == 0 {
 		setText(resBox, "0 hits · pattern teko\r\n"+pat)
@@ -217,6 +244,12 @@ func selFromSelection() {
 
 func explainText() string {
 	b := []string{"Sajid, ye panel khud bolta hai - jo hua wo parhta hai aur agla qadam batata hai."}
+	b = append(b, "",
+		"AOB kya hai:",
+		"Bytes ka pattern, ?? wildcard ke sath. File me wahi jagah dhoondhta hai.",
+		"",
+		"Bundle me kahan:",
+		"patterns.json me pattern jata hai, manifest.json ke hooks[] usay refer karte hain. Address badle to bhi pattern wahi jagah pakadta hai.")
 	if parsed == nil {
 		return strings.Join(append(b, "", "Abhi koi file nahi khuli.", "Inspector me PE file kholo, phir wapas aao."), "\r\n")
 	}
@@ -237,7 +270,8 @@ func explainText() string {
 		b = append(b, "", "0 hits - ye bytes is file me nahi mile.")
 		b = append(b, "", "Suggestion:", " - pattern chhota karo", " - badalte bytes ki jagah ?? lagao", " - Build AOB se row ka pattern banao")
 	case len(disasmHits) > 0:
-		b = append(b, "", fmt.Sprintf("%d hits mile. Pehla 0x%08X, section %s.", len(disasmHits), disasmHits[0], sectionOf(disasmHits[0])))
+		n := len(disasmHits)
+		b = append(b, "", fmt.Sprintf("%d hit mile. Pehla 0x%08X, section %s.", n, disasmHits[0], sectionOf(disasmHits[0])))
 		if len(disasmHits) == 1 {
 			b = append(b, "Yeh akela hit hai. Copy karke bundle me daal sakte ho.")
 		} else if len(disasmHits) > 100 {
@@ -280,4 +314,63 @@ func analyseAOB(data []byte, from, to int) []string {
 		out = append(out, "8 se kam bytes hain, agli row bhi shamil karo.")
 	}
 	return out
+}
+
+func nextHit(dir int) {
+	if len(disasmHits) == 0 {
+		disasmLog("WARN", "Pehle Search AOB karo")
+		return
+	}
+	hitIdx += dir
+	if hitIdx < 0 {
+		hitIdx = len(disasmHits) - 1
+	}
+	if hitIdx >= len(disasmHits) {
+		hitIdx = 0
+	}
+	cur := disasmHits[hitIdx]
+	disasmOffset = cur - cur%thunder.RowBytes
+	disasmSel = -1
+	setText(resBox, fmt.Sprintf("Hit %d / %d\r\nOffset 0x%08X\r\nSection %s", hitIdx+1, len(disasmHits), cur, sectionOf(cur)))
+	disasmLog("NEXT", fmt.Sprintf("hit %d / %d", hitIdx+1, len(disasmHits)))
+	setText(explainBox, explainText())
+	renderDisasm()
+}
+
+func jumpTo() {
+	txt := strings.TrimSpace(getText(jumpBox))
+	txt = strings.TrimPrefix(strings.TrimPrefix(txt, "0x"), "0X")
+	v, err := strconv.ParseUint(txt, 16, 32)
+	if err != nil {
+		disasmLog("WARN", "jump offset hex me likho, masalan 401000")
+		return
+	}
+	disasmOffset = int(v) &^ 15
+	disasmSel = -1
+	renderDisasm()
+}
+
+func disasmGuide() string {
+	return strings.Join([]string{
+		"Disasm pane kya hai",
+		"Chuni hui file ke bytes, 16 per line, offset aur ASCII ke sath. Koi process attach nahi hota, file read-only rehti hai.",
+		"",
+		"Column",
+		"HIT - pattern milne ka nishan. ROW - line number. ADDRESS - file offset. BYTES - asal bytes. ASCII - wohi bytes text ki tarah, non-printable pe dot. INSTRUCTION aur OPERANDS - decoded x86.",
+		"",
+		"AOB kis liye",
+		"AOB bytes ka pattern hai jis me ?? wildcard hota hai. Tool ka code update ho kar address badal jaye to bhi pattern wohi jagah pakadta hai. Hardcoded offset isi liye nahi chalte.",
+		"",
+		"Bundle me kahan",
+		"1. Pattern patterns.json me daalo.",
+		"2. manifest.json ke hooks[] me us pattern ka naam likho.",
+		"3. sk_core.dll runtime pe pattern dhoondh kar wohi jagah hook karti hai.",
+		"4. Har bundle 3 versions pe test hota hai.",
+		"",
+		"Tareeqa",
+		"Row pe click karo, offset status bar me aata hai. Build AOB us row ke bytes se pattern banata hai. Jo bytes badalte hain un ki jagah ?? lagao, phir Search AOB se pakka karo ke sirf 1 hit rehta hai.",
+		"",
+		"Ghaltiyan",
+		"0x chal jata hai magar space zaroori hai. 0 hits ka matlab pattern file me nahi. 100 se zyada hits ka matlab pattern chhota hai.",
+	}, "\r\n")
 }

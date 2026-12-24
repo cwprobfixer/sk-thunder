@@ -543,6 +543,13 @@ func onCommand(id int) {
 		disasmPage(1)
 	case id == 603:
 		buildAOBFromSelection()
+	case id == 605:
+		copyToClipboard(explainText())
+		disasmLog("NEXT", "SK AI text copy ho gaya")
+	case id == 606:
+		openGuideText("Disasm guide", disasmGuide())
+	case id == 607, id == 608:
+		jumpTo()
 	case id == idGuideBtn:
 		openGuide()
 	case id == idExportBtn:
@@ -891,25 +898,32 @@ func closeGuide() {
 	}
 }
 
-func openGuide() {
-	if guideOpen {
-		closeGuide()
-		return
-	}
+func openGuideText(title, body string) {
 	if guidePanel == 0 {
 		guidePanel = panelLabel(mainWin, "", 1022, 126, 320, 760, fontMain)
 		guideTitle = panelLabel(mainWin, "", 1042, 138, 280, 28, fontMain)
 		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1042, 172, 280, 690, 0, fontMain)
 	}
-	setText(guideTitle, currentPane+" guide")
-	setText(guideBox, strings.ReplaceAll(thunder.PaneGuide(currentPane), "\n", "\r\n"))
+	setText(guideTitle, title)
+	setText(guideBox, strings.ReplaceAll(body, "\n", "\r\n"))
 	guideOpen = true
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swShow)
 		procBringToTop.Call(hw)
 	}
-	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0)) // EM_SETSEL deselect
+	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0))
+}
 
+func openGuide() {
+	if guideOpen {
+		closeGuide()
+		return
+	}
+	if currentPane == "Disasm" {
+		openGuideText("Disasm guide", disasmGuide())
+		return
+	}
+	openGuideText(currentPane+" guide", thunder.PaneGuide(currentPane))
 }
 
 func main() {
@@ -1189,6 +1203,15 @@ func main() {
 		}
 		if m.message == 0x0100 && m.wParam == 13 && currentPane == "Disasm" {
 			onCommand(idSearchAOB)
+		}
+		if m.message == 0x0100 && m.wParam == 0x72 && currentPane == "Disasm" {
+			ks, _, _ := procGetKeyState.Call(0x10)
+			if int16(ks) < 0 {
+				nextHit(-1)
+			} else {
+				nextHit(1)
+			}
+			continue
 		}
 		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
 			closeGuide()
