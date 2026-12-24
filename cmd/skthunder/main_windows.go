@@ -1128,10 +1128,11 @@ func main() {
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
 	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1600, 420, 0, fontMono)
-	edAOB = edit(mainWin, "48 8B ?? ??", 282, 182, 500, 32, 0)
-	searchBtn := button(mainWin, "Search AOB", 792, 182, 140, 32, idSearchAOB, "primary")
-	disasmGroup = []uintptr{disasmPanel, disasmTitle, edAOB, searchBtn, disasmBox}
-	for _, hw := range []uintptr{disasmTitle, edAOB, searchBtn, disasmBox} {
+	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 186, 110, 24, fontMain)
+	edAOB = edit(mainWin, "48 8B ?? ??", 402, 182, 500, 32, 500)
+	searchBtn := button(mainWin, "Search AOB", 912, 182, 140, 32, idSearchAOB, "primary")
+	disasmGroup = []uintptr{disasmPanel, disasmTitle, aobLabel, edAOB, searchBtn, disasmBox}
+	for _, hw := range []uintptr{disasmTitle, aobLabel, edAOB, searchBtn, disasmBox} {
 		procBringToTop.Call(hw)
 	}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
@@ -1161,6 +1162,9 @@ func main() {
 		r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if r == 0 {
 			break
+		}
+		if m.message == 0x0100 && m.wParam == 13 && currentPane == "Disasm" {
+			onCommand(idSearchAOB)
 		}
 		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
 			closeGuide()
