@@ -880,10 +880,10 @@ func openGuide() {
 	if guidePanel == 0 {
 		guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
 		guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
-		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 172, 1600, 160, 0, fontMain)
+		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 172, 1600, 160, 0, fontMain)
 	}
 	setText(guideTitle, currentPane+" guide")
-	setText(guideBox, thunder.PaneGuide(currentPane))
+	setText(guideBox, strings.ReplaceAll(thunder.PaneGuide(currentPane), "\n", "\r\n"))
 	guideOpen = true
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swShow)
@@ -1145,7 +1145,7 @@ func main() {
 
 	guidePanel = panelLabel(mainWin, "", 262, 126, 1640, 220, fontMain)
 	guideTitle = panelLabel(mainWin, "", 282, 138, 600, 28, fontMain)
-	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 172, 1600, 160, 0, fontMain)
+	guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 172, 1600, 160, 0, fontMain)
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
