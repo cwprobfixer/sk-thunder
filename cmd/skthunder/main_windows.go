@@ -865,6 +865,9 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 // ? drawer: pane header ke neeche inline panel, alag window nahi.
 func closeGuide() {
 	guideOpen = false
+	if disasmBox != 0 {
+		procSetWindowPos.Call(disasmBox, 0, 282, 275, 720, 585, 0x0004)
+	}
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		if hw != 0 {
 			procShowWindow.Call(hw, swHide)
@@ -888,6 +891,10 @@ func openGuide() {
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swShow)
 		procBringToTop.Call(hw)
+	}
+	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0)) // EM_SETSEL deselect
+	if disasmBox != 0 {
+		procSetWindowPos.Call(disasmBox, 0, 282, 495, 720, 365, 0x0004)
 	}
 }
 
