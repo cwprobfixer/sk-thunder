@@ -144,10 +144,16 @@ func BytePreview(data []byte, offset, n int) string {
 			j = end
 		}
 		var hex []string
+		var ascii []byte
 		for _, c := range data[i:j] {
 			hex = append(hex, fmt.Sprintf("%02X", c))
+			if c >= 32 && c < 127 {
+				ascii = append(ascii, c)
+			} else {
+				ascii = append(ascii, '.')
+			}
 		}
-		lines = append(lines, fmt.Sprintf("0x%08X  %s", i, strings.Join(hex, " ")))
+		lines = append(lines, fmt.Sprintf("0x%08X  |  %-47s  |  %s", i, strings.Join(hex, " "), string(ascii)))
 	}
 	return strings.Join(lines, "\n")
 }
