@@ -1127,14 +1127,8 @@ func main() {
 	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 560, fontMain)
 	disasmTitle = panelLabel(mainWin, "Disasm", 282, 140, 900, 28, fontMain)
 	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 230, 1600, 420, 0, fontMono)
-	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 186, 110, 24, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 402, 182, 500, 32, 500)
-	searchBtn := button(mainWin, "Search AOB", 912, 182, 140, 32, idSearchAOB, "primary")
-	disasmGroup = []uintptr{disasmPanel, disasmTitle, aobLabel, edAOB, searchBtn, disasmBox}
-	for _, hw := range []uintptr{disasmTitle, aobLabel, edAOB, searchBtn, disasmBox} {
-		procBringToTop.Call(hw)
-	}
+	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", wsBorder|esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 1600, 375, 0, fontMono)
+	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
@@ -1144,6 +1138,10 @@ func main() {
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
 	readyLabel = labelNoWrap(mainWin, "v1.3   ●  Ready", 1500, 912, 404, 22)
 
+	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 186, 110, 24, fontMain)
+	edAOB = edit(mainWin, "48 8B ?? ??", 402, 182, 500, 32, 500)
+	searchBtn := button(mainWin, "Search AOB", 912, 182, 140, 32, idSearchAOB, "primary")
+	disasmGroup = append(disasmGroup, aobLabel, edAOB, searchBtn)
 	setPane("Inspector")
 	if flagPane != "" {
 		setPane(flagPane)
