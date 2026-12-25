@@ -44,6 +44,7 @@ func buildBuildPane(parent uintptr) {
     buildCmd = edit(parent, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1", 370, 146, 420, 30, 630)
     dirLbl := panelLabel(parent, "Dir", 946, 150, 40, 24, fontMain)
     buildDir = edit(parent, ".", 806, 146, 160, 30, 631)
+	setText(buildDir, ".")
     browseBtn := button(parent, "Browse", 974, 146, 70, 30, 632, "secondary")
     toLbl := panelLabel(parent, "Timeout", 1052, 150, 70, 24, fontMain)
     buildTO = edit(parent, "300", 1122, 146, 55, 30, 633)
