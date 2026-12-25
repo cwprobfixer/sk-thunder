@@ -56,6 +56,7 @@ var (
 	procDrawTextW        = user32.NewProc("DrawTextW")
 	procSetFocus         = user32.NewProc("SetFocus")
 	procGetKeyState      = user32.NewProc("GetKeyState")
+	procGetFocus         = user32.NewProc("GetFocus")
 	procOpenClipboard    = user32.NewProc("OpenClipboard")
 	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
 	procSetClipboardData = user32.NewProc("SetClipboardData")
@@ -569,6 +570,7 @@ func onCommand(id int) {
 		setText(buildOut, "")
 		buildSetState("empty")
 	case id == 636:
+		setText(readyLabel, "v1.3  -  log copy ho gaya")
 		copyToClipboard(getText(buildOut))
 	case id == 637:
 		openArtifacts()
@@ -1274,6 +1276,16 @@ func main() {
 		}
 		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
 			closeGuide()
+		}
+		if m.message == 0x0100 && m.wParam == 0x41 {
+			ks, _, _ := procGetKeyState.Call(0x11)
+			if int16(ks) < 0 {
+				foc, _, _ := procGetFocus.Call()
+				if foc != 0 {
+					procSendMessageW.Call(foc, 0x00B1, 0, ^uintptr(0))
+				}
+				continue
+			}
 		}
 		if m.message == 0x0100 && m.wParam == 'K' {
 			ks, _, _ := procGetKeyState.Call(0x11)
