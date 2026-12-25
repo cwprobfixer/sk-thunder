@@ -33,6 +33,8 @@ var (
 	procRegisterClassExW = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
 	procDefWindowProcW   = user32.NewProc("DefWindowProcW")
+	procSetWindowLongPtrW = user32.NewProc("SetWindowLongPtrW")
+	procCallWindowProcW   = user32.NewProc("CallWindowProcW")
 	procGetMessageW      = user32.NewProc("GetMessageW")
 	procTranslateMessage = user32.NewProc("TranslateMessage")
 	procDispatchMessageW = user32.NewProc("DispatchMessageW")
@@ -172,6 +174,17 @@ func makeFont(size int, bold bool, face string) uintptr {
 }
 
 var wndProcCallback = syscall.NewCallback(wndProc)
+
+var buildOutOldProc uintptr
+var buildOutProcCallback = syscall.NewCallback(buildOutWndProc)
+
+func buildOutWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
+	r, _, _ := procCallWindowProcW.Call(buildOutOldProc, hwnd, uintptr(message), wParam, lParam)
+	if message == 0x0202 || message == 0x0203 {
+		buildOpenErrorAt()
+	}
+	return r
+}
 
 func registerClass(name string) {
 	hInst, _, _ := procGetModuleHandleW.Call(0)

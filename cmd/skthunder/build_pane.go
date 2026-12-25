@@ -61,6 +61,7 @@ func buildBuildPane(parent uintptr) {
 	buildErrChip = mutedLabel(parent, "", 1096, 150, 100, 22)
 	openErrBtn := button(parent, "Open", 1200, 146, 60, 30, 647, "secondary")
     buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 980, 500, 646, fontMono)
+	buildOutOldProc, _, _ = procSetWindowLongPtrW.Call(buildOut, ^uintptr(3), buildOutProcCallback)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
     artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
