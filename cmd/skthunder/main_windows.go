@@ -425,6 +425,7 @@ func setPane(pane string) {
 	showGroup(emptyGroup, isInspector && !loaded)
 	showGroup(dummyGroup, isInspector && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
+	showGroup(buildGroup, pane == "Build Runner")
 	showGroup(otherGroup, !isInspector && pane != "Disasm")
 	if !isInspector && pane != "Disasm" {
 		setText(otherTitle, pane)
