@@ -167,7 +167,7 @@ func buildStart() {
 	setText(buildErrChip, "")
     setText(buildOut, "")
 
-    c := exec.Command("cmd", "/c", cmdline)
+	c := exec.Command("cmd", "/c", cmdline)
     c.Dir = dir
     c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewGroup | createNoWindow}
     outPipe, err := c.StdoutPipe()
@@ -283,7 +283,7 @@ func buildOpenErrorAt() {
 		return
 	}
 	copyToClipboard(fmt.Sprintf("%s:%d", be.File, be.Line))
-	c := exec.Command("notepad.exe", be.File)
+	c := exec.Command("cmd", "/c", "start", "", be.File)
 	_ = c.Start()
 	setText(readyLabel, fmt.Sprintf("v1.3  -  %s:%d", be.File, be.Line))
 }
