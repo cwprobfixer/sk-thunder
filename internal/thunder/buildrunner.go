@@ -49,33 +49,59 @@ type Artifact struct {
 }
 
 func CopyArtifacts(srcDirs []string, dst string, since time.Time) ([]Artifact, error) {
-    if err := os.MkdirAll(dst, 0o755); err != nil {
-        return nil, err
-    }
-    var out []Artifact
-    for _, d := range srcDirs {
-        entries, err := os.ReadDir(d)
-        if err != nil {
-            continue
-        }
-        for _, e := range entries {
-            if e.IsDir() {
-                continue
-            }
-            info, err := e.Info()
-            if err != nil || info.ModTime().Before(since) {
-                continue
-            }
-            src := filepath.Join(d, e.Name())
-            cp := filepath.Join(dst, e.Name())
-            if err := copyFile(src, cp); err != nil {
-                continue
-            }
-            sum, _ := sha256File(cp)
-            out = append(out, Artifact{Path: cp, Size: info.Size(), SHA: sum})
-        }
-    }
-    return out, nil
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return nil, err
+	}
+	var out []Artifact
+	var errs []string
+	for _, d := range srcDirs {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || info.ModTime().Before(since) {
+				continue
+			}
+			src := filepath.Join(d, e.Name())
+			cp := filepath.Join(dst, e.Name())
+			srcSum, err := sha256File(src)
+			if err != nil {
+				errs = append(errs, "hash src "+e.Name()+": "+err.Error())
+				continue
+			}
+			if err := copyFile(src, cp); err != nil {
+				errs = append(errs, "copy "+e.Name()+": "+err.Error())
+				continue
+			}
+			cpSum, err := sha256File(cp)
+			if err != nil {
+				errs = append(errs, "hash cp "+e.Name()+": "+err.Error())
+				continue
+			}
+			if cpSum != srcSum {
+				errs = append(errs, "sha mismatch "+e.Name())
+				continue
+			}
+			out = append(out, Artifact{Path: cp, Size: info.Size(), SHA: cpSum})
+		}
+	}
+	if len(out) > 0 {
+		var sb strings.Builder
+		for _, a := range out {
+			sb.WriteString(a.SHA + "  " + filepath.Base(a.Path) + "
+")
+		}
+		_ = os.WriteFile(filepath.Join(dst, "sha256sums.txt"), []byte(sb.String()), 0o644)
+	}
+	if len(errs) > 0 {
+		return out, fmt.Errorf("%s", strings.Join(errs, "; "))
+	}
+	return out, nil
 }
 
 func (a Artifact) String() string {

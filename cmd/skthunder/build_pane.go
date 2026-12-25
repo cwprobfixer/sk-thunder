@@ -145,11 +145,18 @@ func buildFinish(code int) {
     if code == 0 {
         buildSetState("pass")
 	dir := filepath.Join("artifacts", time.Now().Format("20060102-150405"))
-	if arts, err := thunder.CopyArtifacts([]string{"dist", "out"}, dir, buildStartAt); err == nil {
+	arts, aerr := thunder.CopyArtifacts([]string{"dist", "out"}, dir, buildStartAt)
+	if aerr != nil {
+		buildAppend("[warn] artifacts: " + aerr.Error())
+	}
+	if len(arts) > 0 {
 		for _, a := range arts {
 			buildAppend("[art] " + a.String())
 		}
+		buildAppend(fmt.Sprintf("[art] %d file copy + sha256 verify -> %s", len(arts), dir))
 		lastArtifacts = dir
+	} else if aerr == nil {
+		buildAppend("[art] koi naya artifact nahi mila")
 	}
 	buttonKind[primaryBtn] = "primary"
 	setText(primaryBtn, primaryText("Build Runner"))

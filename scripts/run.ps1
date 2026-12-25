@@ -56,3 +56,4 @@ if ($fail) {
         if (Test-Path dist\SK-Thunder.exe) { Start-Process dist\SK-Thunder.exe; "LAUNCH OK" }
     }
 }
+}
