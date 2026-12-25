@@ -62,6 +62,7 @@ func buildDisasmPane(parent uintptr) {
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
 	resLbl := panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
 	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 240, 0, fontMono)
+	setText(resBox, "Koi action nahi chala. Pattern likho aur Search AOB dabao.")
 	aiLbl := panelLabel(parent, "SK AI - MADAD", 1272, 420, 300, 24, fontMain)
 	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 330, 0, fontSmall)
 	copyBtn := button(parent, "Copy", 1272, 784, 90, 26, 605, "secondary")
@@ -154,6 +155,9 @@ func renderDisasm() {
 	}
 	if readyLabel != 0 {
 		setText(readyLabel, disasmStatusText())
+	if explainBox != 0 {
+		setText(explainBox, explainText())
+	}
 	}
 }
 

@@ -724,8 +724,9 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setPane("Inspector")
 	}
-	setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
-		info.RiskScore, strings.TrimSuffix(thunder.RiskLabel(info.RiskScore), " risk"), len(info.Sections)))
+	if flagPane != "Disasm" {
+		setText(readyLabel, fmt.Sprintf("v1.3  risk %d/100 (%s), %d sections", info.RiskScore, thunder.RiskLabel(info.RiskScore), len(info.Sections)))
+	}
 }
 
 func applyStringRows(list []thunder.FoundString) {
