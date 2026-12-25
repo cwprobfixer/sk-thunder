@@ -387,7 +387,7 @@ func subtitleText(pane string) string {
 		if parseMode && parsed != nil {
 			return "Loaded: " + filepath.Base(parsed.Path)
 		}
-		return "Disasm  •  Dummy offset view  •  Read-only"
+		return "PE Disasm - File bytes only - No process"
 	case "Strings":
 		if parseMode && parsed != nil {
 			return fmt.Sprintf("Strings  •  %s strings  •  Copy / Send to AOB", commaNum(parsed.StringsTotal))

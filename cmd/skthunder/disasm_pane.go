@@ -70,6 +70,7 @@ func buildDisasmPane(parent uintptr) {
 	g = append(g, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
 	setText(explainBox, explainText())
 	disasmGroup = g
+	renderDisasm()
 }
 
 func disasmLog(kind, msg string) {
@@ -98,7 +99,7 @@ func sectionOf(off int) string {
 
 func renderDisasm() {
 	if parsed == nil {
-		setText(disasmBox, "Koi file nahi · Load PE")
+		setText(disasmBox, "Koi file nahi - Inspector me PE file kholo, phir wapas aao")
 		setText(countLbl, "Showing 0 of 0")
 		setText(xrefLbl, "Xrefs: —")
 		return
