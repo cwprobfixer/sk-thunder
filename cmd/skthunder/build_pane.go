@@ -279,23 +279,43 @@ func openArtifacts() {
 func buildOpenErrorAt() {
 	line, _, _ := procSendMessageW.Call(buildOut, 0x00C9, ^uintptr(0), 0)
 	n := int(int32(line))
-	buildAppend(fmt.Sprintf("[dbg] openError line=%d errs=%d", n, len(buildErrs)))
 	be, ok := buildErrs[n]
 	if !ok {
-		buildAppend("[dbg] is line pe error nahi mila")
-		lines := strings.Split(getText(buildOut), "\r\n")
-		if n >= 0 && n < len(lines) {
-			be, ok = thunder.ParseErrorLine(lines[n])
+		if len(buildErrs) == 0 {
+			setText(readyLabel, "v1.3  -  koi error line nahi")
+			return
 		}
+		best := -1
+		for k := range buildErrs {
+			if best < 0 || k < best {
+				best = k
+			}
+		}
+		n = best
+		be, ok = buildErrs[n]
 	}
 	if !ok {
+		setText(readyLabel, "v1.3  -  error line map fail")
 		return
 	}
-	copyToClipboard(fmt.Sprintf("%s:%d", be.File, be.Line))
-	c := exec.Command("cmd", "/c", "start", "", "notepad.exe", be.File)
-	_ = c.Start()
-	setText(readyLabel, fmt.Sprintf("v1.3  -  %s:%d", be.File, be.Line))
+	abs := be.File
+	if !filepath.IsAbs(abs) {
+		if d := strings.TrimSpace(getText(buildDir)); d != "" {
+			abs = filepath.Join(d, be.File)
+		}
+	}
+	if a, err := filepath.Abs(abs); err == nil {
+		abs = a
+	}
+	setText(readyLabel, fmt.Sprintf("v1.3  -  line %d: %s", n, be.File))
+	c := exec.Command("notepad.exe", abs)
+	if err := c.Start(); err != nil {
+		setText(readyLabel, "v1.3  -  notepad fail: "+err.Error())
+		return
+	}
+	setText(readyLabel, fmt.Sprintf("v1.3  -  khola %s:%d", be.File, be.Line))
 }
+
 
 func saveDialog(title, defExt string) string {
 	buf := make([]uint16, 1024)
