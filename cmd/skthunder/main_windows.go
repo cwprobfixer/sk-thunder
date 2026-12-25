@@ -559,6 +559,10 @@ func onCommand(id int) {
 		jumpTo()
 	case id == 632:
 		browseBuildDir()
+	case id == 634:
+		if buildState == "running" {
+			buildKill("cancelled")
+		}
 	case id == 635:
 		setText(buildOut, "")
 		buildSetState("empty")
@@ -870,6 +874,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	case wmTimer:
 		tickCount++
 		pollParse()
+		pollBuild()
 		if statusLabel != 0 && app != nil {
 			setText(statusLabel, app.StatusLine())
 		}
