@@ -146,20 +146,31 @@ func buildKill(reason string) {
 	buildRecord(reason, -1, 0)
 }
 
+func ensureHistory() bool {
+	if history != nil {
+		return true
+	}
+	_ = os.MkdirAll("logs", 0o755)
+	h, err := thunder.OpenHistory(filepath.Join("logs", "history.db"))
+	if err != nil {
+		return false
+	}
+	history = h
+	return true
+}
+
 func buildRecord(state string, code int, arts int) {
-	if history == nil {
-		_ = os.MkdirAll("logs", 0o755)
-		h, err := thunder.OpenHistory(filepath.Join("logs", "history.db"))
-		if err != nil {
-			return
-		}
-		history = h
+	if !ensureHistory() {
+		return
 	}
 	_, _ = history.Add(thunder.RunRecord{Command: buildStartedCmd, Dir: buildStartedDir, ExitCode: code, State: state, StartedAt: buildStartAt, EndedAt: time.Now(), Artifacts: arts})
 }
 
 func buildShowHistory() {
-	buildRecord("", 0, 0)
+	if !ensureHistory() {
+		buildAppend("[warn] history khul nahi rahi")
+		return
+	}
 	recs, err := history.Recent(20)
 	if err != nil {
 		buildAppend("[warn] history: " + err.Error())

@@ -150,6 +150,15 @@ if ($d) {
 Chk "verify line" ($t -match 'sha256 verify') ""
 
 W ""
+W ""
+W "===== F: history ====="
+Reset
+[void][S32]::PostMessage($mainH, 0x0111, [IntPtr]648, [IntPtr]::Zero)
+Start-Sleep 1
+$t = Box
+Chk "history lines" ($t -match '\[hist\]') ""
+Chk "history db" (Test-Path logs\history.db) ""
+
 W ("NATEEJA: PASS=" + $script:pc + "  FAIL=" + $script:fc)
 W ("report: " + $rep)
 W "=== END ==="
