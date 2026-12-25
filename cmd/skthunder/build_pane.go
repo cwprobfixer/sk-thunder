@@ -136,6 +136,9 @@ func buildFinish(code int) {
         buildSetState("fail")
         buildAppend(fmt.Sprintf("[done] exit code %d", code))
     }
+	buttonKind[primaryBtn] = "primary"
+	setText(primaryBtn, primaryText("Build Runner"))
+	setText(buildTimerLbl, "")
     procEnableWindow.Call(primaryBtn, 1)
     procEnableWindow.Call(buildCancel, 0)
 }
