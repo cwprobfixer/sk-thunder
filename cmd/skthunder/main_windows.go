@@ -381,6 +381,8 @@ func commaNum(n int) string {
 }
 func subtitleText(pane string) string {
 	switch pane {
+	case "Build Runner":
+		return "Project build - Local only - No cloud"
 	case "Inspector":
 		return "PE Inspector  •  Static analysis  •  No execution"
 	case "Disasm":
@@ -427,8 +429,9 @@ func setPane(pane string) {
 	showGroup(dummyGroup, isInspector && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
-	showGroup(otherGroup, !isInspector && pane != "Disasm")
-	if !isInspector && pane != "Disasm" {
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner")
+	showGroup(buildGroup, pane == "Build Runner")
+	if !isInspector && pane != "Disasm" && pane != "Build Runner" {
 		setText(otherTitle, pane)
 		setText(otherBox, dummyPaneText(pane))
 	}
@@ -552,6 +555,15 @@ func onCommand(id int) {
 		openGuideText("Disasm guide", disasmGuide())
 	case id == 607, id == 608:
 		jumpTo()
+	case id == 632:
+		browseBuildDir()
+	case id == 635:
+		setText(buildOut, "")
+		buildSetState("empty")
+	case id == 636:
+		copyToClipboard(getText(buildOut))
+	case id == 637:
+		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
 	case id == idExportBtn:
@@ -1203,6 +1215,7 @@ func main() {
 	)
 
 	buildDisasmPane(mainWin)
+	buildBuildPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
