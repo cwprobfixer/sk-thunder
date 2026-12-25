@@ -1,7 +1,8 @@
 ﻿param(
     [string]$Patch = "",
     [string]$Msg = "",
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$Suite
 )
 $ErrorActionPreference = "Continue"
 $repo = "E:\SKThunder"
@@ -50,6 +51,10 @@ if ($fail) {
     ">>> logs\collect-*.txt ka poora content chat me paste kar do"
 } else {
     "RUN OK"
+    if ($Suite) {
+        powershell -ExecutionPolicy Bypass -File .\scripts\suite.ps1
+        if ($LASTEXITCODE -ne 0) { "SUITE FAIL"; & powershell -ExecutionPolicy Bypass -File .\scripts\collect.ps1 -Note "suite fail" }
+    }
     if ($Launch) {
         Get-Process SK-Thunder -ErrorAction SilentlyContinue | Stop-Process -Force
         & go build -o dist\SK-Thunder.exe .\cmd\skthunder

@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = "Continue"
+﻿param([string]$Cmd = "go build .\demo\broken")
+
+$ErrorActionPreference = "Continue"
 Set-Location "E:\SKThunder"
 New-Item -ItemType Directory -Force logs | Out-Null
 $rep = Join-Path "E:\SKThunder" ("logs\diag-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".txt")
@@ -68,7 +70,7 @@ if (-not (Test-Path demo\broken\broken.go)) {
     New-Item -ItemType Directory -Force demo\broken | Out-Null
     Set-Content demo\broken\broken.go -Value @('package main','','func main() {',"`tx := 1",'}') -Encoding UTF8
 }
-[W32]::SetText($cmdBox, 'go build .\demo\broken')
+[W32]::SetText($cmdBox, $Cmd)
 W "===== BUILD ====="
 [void][W32]::PostMessage($mainH, 0x0111, [IntPtr]304, $primary)
 $prev = -1
@@ -82,6 +84,17 @@ $txt = [W32]::Text($box)
 W ("output len=" + $txt.Length + "  primary=[" + [W32]::Text($primary) + "]")
 W "--- tail ---"
 W (($txt -split "`r?`n" | Select-Object -Last 8) -join "`n")
+if ($txt -match '\[done\] exit code 0') {
+  W "===== ARTIFACTS ====="
+  $d = Get-ChildItem artifacts -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+  if ($d) {
+    W ("dir=" + $d.FullName)
+    Get-ChildItem $d.FullName | ForEach-Object { W ("  " + $_.Name + "  " + $_.Length) }
+    if (Test-Path (Join-Path $d.FullName 'sha256sums.txt')) { W "SUMS:"; W (Get-Content (Join-Path $d.FullName 'sha256sums.txt')) } else { W "SUMS FILE NAHI" }
+  } else { W "artifacts dir nahi" }
+  W "=== END ==="
+  return
+}
 if ($txt -notmatch '\[!\]') { W "VERDICT: marker nahi bana"; W "=== END ==="; return }
 
 $lines = $txt -split "`r?`n"
