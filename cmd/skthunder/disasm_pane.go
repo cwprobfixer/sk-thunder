@@ -70,6 +70,7 @@ func buildDisasmPane(parent uintptr) {
 	g = append(g, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
 	setText(explainBox, explainText())
 	disasmGroup = g
+	disasmSel = -1
 	renderDisasm()
 }
 
