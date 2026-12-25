@@ -1,0 +1,56 @@
+﻿param(
+    [string]$Patch = "",
+    [string]$Msg = "",
+    [switch]$Launch
+)
+$ErrorActionPreference = "Continue"
+$repo = "E:\SKThunder"
+Set-Location $repo
+
+if (Test-Path demo\broken) {
+    Remove-Item demo\broken -Recurse -Force
+    "demo\broken hataya (vet ke liye)"
+}
+
+$fail = $false
+if ($Patch) {
+    $Patch = (Resolve-Path $Patch).Path
+    & powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1 -Patch $Patch -Msg $Msg
+    if ($LASTEXITCODE -ne 0) { $fail = $true }
+} else {
+    $b = & go build ./... 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { "BUILD FAIL"; $b.TrimEnd(); $fail = $true }
+    if (-not $fail) {
+        $v = & go vet ./... 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { "VET FAIL"; $v.TrimEnd(); $fail = $true }
+    }
+    if (-not $fail) {
+        $t = & go test ./... 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { "TEST FAIL"; $t.TrimEnd(); $fail = $true }
+    }
+    if (-not $fail) {
+        git add -A
+        if (git status --porcelain) {
+            if (-not $Msg) { $Msg = "chore: verify" }
+            git commit -m $Msg
+            if ($LASTEXITCODE -ne 0) { $fail = $true }
+        } else { "koi change nahi - commit skip" }
+    }
+    if (-not $fail) {
+        git push
+        if ($LASTEXITCODE -ne 0) { $fail = $true }
+    }
+}
+
+if ($fail) {
+    ""
+    "########## FAIL - collect chalu ##########"
+    & powershell -ExecutionPolicy Bypass -File .\scripts\collect.ps1 -Note "run.ps1 fail"
+    ""
+    ">>> logs\collect-*.txt ka poora content chat me paste kar do"
+} else {
+    "RUN OK"
+    if ($Launch) {
+        if (Test-Path dist\SK-Thunder.exe) { Start-Process dist\SK-Thunder.exe }
+    }
+}

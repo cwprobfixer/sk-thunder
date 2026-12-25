@@ -59,6 +59,7 @@ func buildBuildPane(parent uintptr) {
     buildStrip = panelLabel(parent, "", 282, 186, 980, 26, fontMain)
 	buildTimerLbl = mutedLabel(parent, "", 900, 188, 340, 22)
 	buildErrChip = mutedLabel(parent, "", 1096, 150, 100, 22)
+	openErrBtn := button(parent, "Open", 1200, 146, 60, 30, 647, "secondary")
     buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 980, 500, 646, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
@@ -67,7 +68,7 @@ func buildBuildPane(parent uintptr) {
 	loadCfgBtn := button(parent, "Load config", 702, 730, 100, 30, 639, "secondary")
 	saveLogBtn := button(parent, "Save log", 812, 730, 90, 30, 640, "secondary")
     g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
-        buildCancel, buildErrChip, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
+        buildCancel, buildErrChip, openErrBtn, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
     buildGroup = g
     buildSetState("empty")
     procEnableWindow.Call(buildCancel, 0)
@@ -278,8 +279,10 @@ func openArtifacts() {
 func buildOpenErrorAt() {
 	line, _, _ := procSendMessageW.Call(buildOut, 0x00C9, ^uintptr(0), 0)
 	n := int(int32(line))
+	buildAppend(fmt.Sprintf("[dbg] openError line=%d errs=%d", n, len(buildErrs)))
 	be, ok := buildErrs[n]
 	if !ok {
+		buildAppend("[dbg] is line pe error nahi mila")
 		lines := strings.Split(getText(buildOut), "\r\n")
 		if n >= 0 && n < len(lines) {
 			be, ok = thunder.ParseErrorLine(lines[n])

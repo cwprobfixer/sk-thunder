@@ -583,6 +583,8 @@ func onCommand(id int) {
 		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
+	case id == 647:
+		buildOpenErrorAt()
 	case id == 641:
 		projectNew()
 	case id == 642:
