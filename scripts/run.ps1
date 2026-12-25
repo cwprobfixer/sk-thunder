@@ -51,8 +51,8 @@ if ($fail) {
 } else {
     "RUN OK"
     if ($Launch) {
-    if ($Launch) {
         Get-Process SK-Thunder -ErrorAction SilentlyContinue | Stop-Process -Force
         & go build -o dist\SK-Thunder.exe .\cmd\skthunder
         if (Test-Path dist\SK-Thunder.exe) { Start-Process dist\SK-Thunder.exe; "LAUNCH OK" }
+    }
 }
