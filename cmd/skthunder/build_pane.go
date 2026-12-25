@@ -280,6 +280,12 @@ func buildOpenErrorAt() {
 	n := int(int32(line))
 	be, ok := buildErrs[n]
 	if !ok {
+		lines := strings.Split(getText(buildOut), "\r\n")
+		if n >= 0 && n < len(lines) {
+			be, ok = thunder.ParseErrorLine(lines[n])
+		}
+	}
+	if !ok {
 		return
 	}
 	copyToClipboard(fmt.Sprintf("%s:%d", be.File, be.Line))
