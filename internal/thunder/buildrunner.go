@@ -9,3 +9,4 @@ func CopyArtifacts(dist,out string)(int,error){os.MkdirAll(out,0755);es,_:=os.Re
   os.WriteFile(filepath.Join(out,e.Name()),b,0644);h:=sha256.Sum256(b);man[e.Name()]=hex.EncodeToString(h[:]);n++}
  mb,_:=json.Marshal(man);os.WriteFile(filepath.Join(out,"manifest.json"),mb,0644);return n,nil}
 var _ = io.EOF; var _ = time.Now
+func MarkErrors(s string)string{return ErrRe.ReplaceAllString(s,"> $0")}
