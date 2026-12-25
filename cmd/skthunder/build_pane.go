@@ -53,7 +53,7 @@ func buildBuildPane(parent uintptr) {
     buildTO = edit(parent, "300", 1122, 146, 55, 30, 633)
     buildCancel = button(parent, "Cancel", 1184, 146, 80, 30, 634, "secondary")
     buildStrip = panelLabel(parent, "", 282, 186, 1280, 26, fontMain)
-	buildTimerLbl = mutedLabel(parent, "", 1200, 190, 360, 22)
+	buildTimerLbl = mutedLabel(parent, "", 1180, 188, 380, 22)
     buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1280, 500, 0, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
@@ -169,7 +169,7 @@ func buildStart() {
 	buttonKind[primaryBtn] = "danger"
 	setText(primaryBtn, "STOP")
 	procInvalidateRect.Call(primaryBtn, 0, 1)
-    procEnableWindow.Call(primaryBtn, 0)
+	_ = 0
     procEnableWindow.Call(buildCancel, 1)
     buildAppend("[run] " + cmdline + "   (dir " + dir + ", timeout " + strconv.Itoa(to) + "s)")
 
