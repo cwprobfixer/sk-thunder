@@ -42,6 +42,9 @@ var (
     buildStartAt time.Time
     buildTimeout int
     buildCancel  uintptr
+	history       *thunder.History
+	buildStartedCmd string
+	buildStartedDir string
 )
 
 func buildBuildPane(parent uintptr) {
@@ -68,8 +71,9 @@ func buildBuildPane(parent uintptr) {
 	saveCfgBtn := button(parent, "Save config", 592, 730, 100, 30, 638, "secondary")
 	loadCfgBtn := button(parent, "Load config", 702, 730, 100, 30, 639, "secondary")
 	saveLogBtn := button(parent, "Save log", 812, 730, 90, 30, 640, "secondary")
+	histBtn := button(parent, "History", 912, 730, 90, 30, 648, "secondary")
     g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
-        buildCancel, buildErrChip, openErrBtn, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
+        buildCancel, buildErrChip, openErrBtn, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn, histBtn)
     buildGroup = g
     buildSetState("empty")
     procEnableWindow.Call(buildCancel, 0)
@@ -139,6 +143,36 @@ func buildKill(reason string) {
     procEnableWindow.Call(primaryBtn, 1)
     procEnableWindow.Call(buildCancel, 0)
     buildAppend("[warn] build " + reason)
+	buildRecord(reason, -1, 0)
+}
+
+func buildRecord(state string, code int, arts int) {
+	if history == nil {
+		_ = os.MkdirAll("logs", 0o755)
+		h, err := thunder.OpenHistory(filepath.Join("logs", "history.db"))
+		if err != nil {
+			return
+		}
+		history = h
+	}
+	_, _ = history.Add(thunder.RunRecord{Command: buildStartedCmd, Dir: buildStartedDir, ExitCode: code, State: state, StartedAt: buildStartAt, EndedAt: time.Now(), Artifacts: arts})
+}
+
+func buildShowHistory() {
+	buildRecord("", 0, 0)
+	recs, err := history.Recent(20)
+	if err != nil {
+		buildAppend("[warn] history: " + err.Error())
+		return
+	}
+	if len(recs) == 0 {
+		buildAppend("[hist] koi purana run nahi")
+		return
+	}
+	buildAppend(fmt.Sprintf("[hist] aakhri %d run:", len(recs)))
+	for _, r := range recs {
+		buildAppend(fmt.Sprintf("[hist] #%d %s  %s  exit %d  art %d  %s", r.ID, r.StartedAt.Format("2006-01-02 15:04"), r.State, r.ExitCode, r.Artifacts, r.Command))
+	}
 }
 
 func buildFinish(code int) {
@@ -162,9 +196,11 @@ func buildFinish(code int) {
 	setText(primaryBtn, primaryText("Build Runner"))
 	setText(buildTimerLbl, "")
         buildAppend("[done] exit code 0")
+	buildRecord("pass", 0, len(arts))
     } else {
         buildSetState("fail")
         buildAppend(fmt.Sprintf("[done] exit code %d", code))
+		buildRecord("fail", code, 0)
     }
 	buttonKind[primaryBtn] = "primary"
 	setText(primaryBtn, primaryText("Build Runner"))
@@ -192,6 +228,8 @@ func buildStart() {
         to = 300
     }
     buildTimeout = to
+	buildStartedCmd = cmdline
+	buildStartedDir = dir
     buildLog = nil
 	buildErrs = nil
 	setText(buildErrChip, "")

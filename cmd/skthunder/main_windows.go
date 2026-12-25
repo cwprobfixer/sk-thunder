@@ -597,7 +597,10 @@ func onCommand(id int) {
 	case id == idGuideBtn:
 		openGuide()
 	case id == 647:
+	case id == 647:
 		buildOpenErrorAt()
+	case id == 648:
+		buildShowHistory()
 	case id == 641:
 		projectNew()
 	case id == 642:
