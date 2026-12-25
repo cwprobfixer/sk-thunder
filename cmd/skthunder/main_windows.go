@@ -1,4 +1,4 @@
-//go:build windows
+﻿//go:build windows
 
 // SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
@@ -302,6 +302,7 @@ var (
 	guideTitle    uintptr
 	guideBox      uintptr
 	guideOpen     bool
+	stepsBox      uintptr
 	titleLabel    uintptr
 	subtitleLabel uintptr
 	primaryBtn    uintptr
@@ -442,7 +443,9 @@ func setPane(pane string) {
 		}
 		procInvalidateRect.Call(primaryBtn, 0, 1)
 	}
-	if parseMode && parsed != nil {
+	if pane == "Disasm" {
+		setText(readyLabel, disasmStatusText())
+	} else if parseMode && parsed != nil {
 		setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))
 	} else {
@@ -485,8 +488,8 @@ func onCommand(id int) {
 			sec := parsed.Sections[id-idSectionBase]
 			setPane("Disasm")
 			setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(parsed.Path), sec.Name, sec.RawPtr))
-			setText(disasmBox, thunder.BytePreview(parsed.Data, int(sec.RawPtr), 256)+
-				"\n\nOffset + byte preview hai, asal Disasm P3 me aayega. Read-only.")
+			disasmOffset = int(sec.RawPtr)
+			renderDisasm()
 			return
 		}
 		s := thunder.DummySections[id-idSectionBase]
@@ -533,6 +536,21 @@ func onCommand(id int) {
 		setText(edAOB, pattern)
 		setText(disasmTitle, "Disasm — AOB from string")
 		setText(disasmBox, "AOB pattern: "+pattern+"\nString: "+thunder.DummyStrings[selectedStr].Value+"\n\nDummy data — asal search baad wale phase me.")
+	case id == idSearchAOB:
+		searchAOB()
+	case id == 601:
+		disasmPage(-1)
+	case id == 602:
+		disasmPage(1)
+	case id == 603:
+		buildAOBFromSelection()
+	case id == 605:
+		copyToClipboard(explainText())
+		disasmLog("NEXT", "SK AI text copy ho gaya")
+	case id == 606:
+		openGuideText("Disasm guide", disasmGuide())
+	case id == 607, id == 608:
+		jumpTo()
 	case id == idGuideBtn:
 		openGuide()
 	case id == idExportBtn:
@@ -696,11 +714,10 @@ func applyParsed(info *thunder.PEInfo) {
 	if len(info.Sections) > 0 {
 		sec := info.Sections[0]
 		setText(disasmTitle, fmt.Sprintf("%s  •  %s  @  0x%08X", filepath.Base(info.Path), sec.Name, sec.RawPtr))
-		if flagDecode {
-			setText(disasmBox, thunder.DecodePreview(info.Data, int(sec.RawPtr), 512))
-		} else {
-			setText(disasmBox, thunder.BytePreview(info.Data, int(sec.RawPtr), 512))
-		}
+		disasmOffset = int(sec.RawPtr)
+		logLines = nil
+		disasmLog("NEXT", fmt.Sprintf("File loaded · %d bytes", len(info.Data)))
+		renderDisasm()
 	}
 	if flagPane != "" {
 		setPane(flagPane)
@@ -818,6 +835,10 @@ func drawButton(di *drawItem) {
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wmCommand:
+		if int(wParam&0xffff) == idDisasmBox && (wParam>>16)&0xffff == 0x0702 {
+			selFromSelection()
+			return 0
+		}
 		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
 			if parseMode && parsed != nil {
@@ -870,12 +891,62 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 // ? drawer: pane header ke neeche inline panel, alag window nahi.
 func closeGuide() {
 	guideOpen = false
-
-	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
-		if hw != 0 {
-			procShowWindow.Call(hw, swHide)
-		}
+	if guideWin != 0 {
+		procDestroyWindow.Call(guideWin)
+		guideWin = 0
 	}
+}
+
+func openGuideText(title, body string) {
+	if guideWin == 0 {
+		guideWin = createWindow("SKThunderGuide", "SK Thunder - "+title, wsOverlappedWindow, 180, 80, 1180, 820, 0, 0)
+		if guideWin == 0 {
+			return
+		}
+		guideBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 16, 16, 590, 740, 0, fontMain)
+		label(guideWin, "AGAR YE HO TO", 620, 16, 520, 28, fontTitle, colText, brushBg)
+		stepsBox = control(guideWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 620, 52, 528, 704, 0, fontMain)
+		setText(stepsBox, stepsText())
+	}
+	setText(guideWin, "SK Thunder - "+title)
+	setText(guideBox, strings.ReplaceAll(body, "\n", "\r\n"))
+	guideOpen = true
+	procShowWindow.Call(guideWin, swShow)
+	procBringToTop.Call(guideWin)
+	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0))
+}
+
+func stepsText() string {
+	return strings.Join([]string{
+		"Har soorat ka apna agla qadam hai.",
+		"",
+		"AGAR 0 hits aaye",
+		"TO: pattern chhota karo, ya agli row shamil karo.",
+		"",
+		"AGAR 100 se zyada hits aaye",
+		"TO: pattern lamba karo, badalte bytes ?? karo.",
+		"",
+		"AGAR pattern samajh na aaye",
+		"TO: 0x hata do, har byte ke baad space rakho.",
+		"",
+		"AGAR hit sirf CC ya 90 padding pe ho",
+		"TO: agla asal instruction chuno, padding akele kaam nahi karti.",
+		"",
+		"AGAR hit kisi call ya jmp target pe ho",
+		"TO: us se agla offset chuno, warna doosre version me na milega.",
+		"",
+		"AGAR bilkul 1 hit bache",
+		"TO: Build AOB, Copy, phir patterns.json me daalo aur manifest hooks[] me naam likho.",
+		"",
+		"AGAR bytes text niklen (path, message)",
+		"TO: achay candidate hain, magar poora text lo, aadha nahi.",
+		"",
+		"AGAR tool ka version badal jaye",
+		"TO: wohi pattern dobara Search karo. 1 hit na mile to bundle unsupported likho.",
+		"",
+		"AGAR pata na chale ke kya karna hai",
+		"TO: SK AI panel dekho, wahan maujooda row ka analysis likha hota hai.",
+	}, "\r\n")
 }
 
 func openGuide() {
@@ -883,20 +954,11 @@ func openGuide() {
 		closeGuide()
 		return
 	}
-	if guidePanel == 0 {
-		guidePanel = panelLabel(mainWin, "", 1022, 126, 320, 760, fontMain)
-		guideTitle = panelLabel(mainWin, "", 1042, 138, 280, 28, fontMain)
-		guideBox = control(mainWin, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1042, 172, 280, 690, 0, fontMain)
+	if currentPane == "Disasm" {
+		openGuideText("Disasm guide", disasmGuide())
+		return
 	}
-	setText(guideTitle, currentPane+" guide")
-	setText(guideBox, strings.ReplaceAll(thunder.PaneGuide(currentPane), "\n", "\r\n"))
-	guideOpen = true
-	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
-		procShowWindow.Call(hw, swShow)
-		procBringToTop.Call(hw)
-	}
-	procSendMessageW.Call(guideBox, 0x00B1, ^uintptr(0), ^uintptr(0)) // EM_SETSEL deselect
-
+	openGuideText(currentPane+" guide", thunder.PaneGuide(currentPane))
 }
 
 func main() {
@@ -1138,12 +1200,7 @@ func main() {
 		mutedLabel(mainWin, "TLS callbacks run before the entry point. Review before dynamic analysis.", 1112, 752, 440, 22),
 	)
 
-	// Disasm pane (section row click yahan offset par lata hai).
-	disasmPanel := panelLabel(mainWin, "", 262, 126, 1640, 760, fontMain)
-	disasmTitle = panelLabel(mainWin, "Disasm", 282, 186, 640, 28, fontMain)
-	// ES_AUTOHSCROLL (0x80): har record apni line me, wrap nahi.
-	disasmBox = control(mainWin, "EDIT", "Inspector me section row pe click karo", esMultiline|esReadOnly|wsVScroll|0x80, 282, 275, 950, 500, 0, fontMono)
-	disasmGroup = []uintptr{disasmPanel, disasmTitle, disasmBox}
+	buildDisasmPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
@@ -1159,14 +1216,6 @@ func main() {
 	for _, hw := range []uintptr{guidePanel, guideTitle, guideBox} {
 		procShowWindow.Call(hw, swHide)
 	}
-	aobLabel := panelLabel(mainWin, "AOB pattern", 282, 144, 110, 24, fontMain)
-	edAOB = edit(mainWin, "48 8B ?? ??", 402, 140, 360, 32, 500)
-	searchBtn := button(mainWin, "Search AOB", 772, 140, 140, 32, idSearchAOB, "primary")
-	disasmGroup = append(disasmGroup, aobLabel, edAOB, searchBtn)
-	xrefLbl := panelLabel(mainWin, "Xrefs: (koi nahi)", 282, 790, 600, 24, fontMain)
-	prevBtn := button(mainWin, "Prev Page", 282, 820, 110, 32, 601, "secondary")
-	nextBtn := button(mainWin, "Next Page", 402, 820, 110, 32, 602, "secondary")
-	disasmGroup = append(disasmGroup, xrefLbl, prevBtn, nextBtn)
 	setPane("Inspector")
 	if flagPane != "" {
 		setPane(flagPane)
@@ -1189,6 +1238,15 @@ func main() {
 		}
 		if m.message == 0x0100 && m.wParam == 13 && currentPane == "Disasm" {
 			onCommand(idSearchAOB)
+		}
+		if m.message == 0x0100 && m.wParam == 0x72 && currentPane == "Disasm" {
+			ks, _, _ := procGetKeyState.Call(0x10)
+			if int16(ks) < 0 {
+				nextHit(-1)
+			} else {
+				nextHit(1)
+			}
+			continue
 		}
 		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
 			closeGuide()
