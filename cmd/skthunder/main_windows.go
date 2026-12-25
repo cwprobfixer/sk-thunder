@@ -449,6 +449,8 @@ func setPane(pane string) {
 	}
 	if pane == "Disasm" {
 		setText(readyLabel, disasmStatusText())
+	} else if pane == "Build Runner" {
+		setText(readyLabel, "v1.3  -  build runner")
 	} else if parseMode && parsed != nil {
 		setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))

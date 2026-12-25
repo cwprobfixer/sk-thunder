@@ -21,21 +21,20 @@ var (
 func buildBuildPane(parent uintptr) {
     var g []uintptr
     p := panelLabel(parent, "", 262, 126, 1640, 760, fontMain)
-    title := panelLabel(parent, "Build Runner", 282, 150, 640, 28, fontMain)
     cmdLbl := panelLabel(parent, "Command", 282, 190, 80, 24, fontMain)
-    buildCmd = edit(parent, "go build ./...", 370, 186, 340, 30, 630)
+    buildCmd = edit(parent, "go build ./...", 370, 146, 340, 30, 630)
     dirLbl := panelLabel(parent, "Dir", 730, 190, 40, 24, fontMain)
-    buildDir = edit(parent, ".", 774, 186, 280, 30, 631)
-    browseBtn := button(parent, "Browse", 1064, 186, 80, 30, 632, "secondary")
+    buildDir = edit(parent, ".", 774, 146, 280, 30, 631)
+    browseBtn := button(parent, "Browse", 1064, 146, 80, 30, 632, "secondary")
     toLbl := panelLabel(parent, "Timeout", 1160, 190, 70, 24, fontMain)
-    buildTO = edit(parent, "300", 1234, 186, 60, 30, 633)
-    cancelBtn := button(parent, "Cancel", 1304, 186, 90, 30, 634, "secondary")
-    buildStrip = panelLabel(parent, "", 282, 226, 1588, 26, fontMain)
-    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 258, 1588, 460, 0, fontMono)
+    buildTO = edit(parent, "300", 1234, 146, 60, 30, 633)
+    cancelBtn := button(parent, "Cancel", 1304, 146, 90, 30, 634, "secondary")
+    buildStrip = panelLabel(parent, "", 282, 186, 1588, 26, fontMain)
+    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1588, 500, 0, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
     artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
-    g = append(g, p, title, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
+    g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
         cancelBtn, buildStrip, buildOut, clearBtn, copyBtn, artBtn)
     buildGroup = g
     buildSetState("empty")
