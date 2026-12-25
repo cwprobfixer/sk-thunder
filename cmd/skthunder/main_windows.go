@@ -528,6 +528,8 @@ func onCommand(id int) {
 		case "Strings":
 			copyToClipboard(selectedStringValue())
 			setText(readyLabel, "v1.3   ●  String copy ho gayi")
+		case "Build Runner":
+			buildStart()
 		case "Disasm":
 			setText(readyLabel, "v1.3   ●  AOB dummy search: "+getText(edAOB))
 		default:
