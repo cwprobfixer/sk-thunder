@@ -1,12 +1,83 @@
-package thunder
-import ("crypto/sha256";"encoding/hex";"encoding/json";"io";"os";"path/filepath";"regexp";"time")
-type BuildState string
-const (Idle BuildState="Idle";Running BuildState="Running";Passed BuildState="Passed";Failed BuildState="Failed";Timeout BuildState="Timeout")
-var ErrRe=regexp.MustCompile(`([\w./\\-]+\.go):(\d+):(\d+)`)
-func ParseErrors(s string)[][]string{return ErrRe.FindAllStringSubmatch(s,-1)}
-func CopyArtifacts(dist,out string)(int,error){os.MkdirAll(out,0755);es,_:=os.ReadDir(dist);man:=map[string]string{};n:=0
- for _,e:=range es{if e.IsDir(){continue};b,err:=os.ReadFile(filepath.Join(dist,e.Name()));if err!=nil{continue}
-  os.WriteFile(filepath.Join(out,e.Name()),b,0644);h:=sha256.Sum256(b);man[e.Name()]=hex.EncodeToString(h[:]);n++}
- mb,_:=json.Marshal(man);os.WriteFile(filepath.Join(out,"manifest.json"),mb,0644);return n,nil}
-var _ = io.EOF; var _ = time.Now
-func MarkErrors(s string)string{return ErrRe.ReplaceAllString(s,"> $0")}
+﻿package thunder
+
+import (
+    "fmt"
+    "os"
+    "path/filepath"
+    "regexp"
+    "strconv"
+    "strings"
+    "time"
+)
+
+type BuildError struct {
+    File string
+    Line int
+    Col  int
+    Msg  string
+}
+
+var errBuildRe = regexp.MustCompile(`^((?:[A-Za-z]:)?[^:\r\n]{1,400}\.(?:go|ps1|cmd|bat|c|cc|cpp|h|hpp|asm|rs|cs|py)):(\d+)(?::(\d+))?:\s*(.+)$`)
+
+func ParseErrorLine(s string) (BuildError, bool) {
+    s = strings.TrimSpace(s)
+    if s == "" || strings.HasPrefix(s, "#") {
+        return BuildError{}, false
+    }
+    if len(s) > 500 {
+        s = s[:500]
+    }
+    m := errBuildRe.FindStringSubmatch(s)
+    if m == nil {
+        return BuildError{}, false
+    }
+    ln, err := strconv.Atoi(m[2])
+    if err != nil {
+        return BuildError{}, false
+    }
+    col := 0
+    if m[3] != "" {
+        col, _ = strconv.Atoi(m[3])
+    }
+    return BuildError{File: m[1], Line: ln, Col: col, Msg: strings.TrimSpace(m[4])}, true
+}
+
+type Artifact struct {
+    Path string
+    Size int64
+    SHA  string
+}
+
+func CopyArtifacts(srcDirs []string, dst string, since time.Time) ([]Artifact, error) {
+    if err := os.MkdirAll(dst, 0o755); err != nil {
+        return nil, err
+    }
+    var out []Artifact
+    for _, d := range srcDirs {
+        entries, err := os.ReadDir(d)
+        if err != nil {
+            continue
+        }
+        for _, e := range entries {
+            if e.IsDir() {
+                continue
+            }
+            info, err := e.Info()
+            if err != nil || info.ModTime().Before(since) {
+                continue
+            }
+            src := filepath.Join(d, e.Name())
+            cp := filepath.Join(dst, e.Name())
+            if err := copyFile(src, cp); err != nil {
+                continue
+            }
+            sum, _ := sha256File(cp)
+            out = append(out, Artifact{Path: cp, Size: info.Size(), SHA: sum})
+        }
+    }
+    return out, nil
+}
+
+func (a Artifact) String() string {
+    return fmt.Sprintf("%s  %d bytes  %s", a.Path, a.Size, a.SHA)
+}
