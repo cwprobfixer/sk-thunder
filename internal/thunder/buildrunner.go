@@ -93,8 +93,7 @@ func CopyArtifacts(srcDirs []string, dst string, since time.Time) ([]Artifact, e
 	if len(out) > 0 {
 		var sb strings.Builder
 		for _, a := range out {
-			sb.WriteString(a.SHA + "  " + filepath.Base(a.Path) + "
-")
+			sb.WriteString(a.SHA + "  " + filepath.Base(a.Path) + "\n")
 		}
 		_ = os.WriteFile(filepath.Join(dst, "sha256sums.txt"), []byte(sb.String()), 0o644)
 	}
