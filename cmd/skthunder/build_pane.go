@@ -46,20 +46,20 @@ var (
 
 func buildBuildPane(parent uintptr) {
     var g []uintptr
-    p := panelLabel(parent, "", 262, 126, 1310, 760, fontMain)
+    p := panelLabel(parent, "", 262, 126, 1000, 760, fontMain)
     cmdLbl := panelLabel(parent, "Command", 282, 150, 80, 24, fontMain)
-    buildCmd = edit(parent, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1", 370, 146, 380, 30, 630)
+    buildCmd = edit(parent, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1", 370, 146, 300, 30, 630)
     dirLbl := panelLabel(parent, "Dir", 946, 150, 40, 24, fontMain)
-    buildDir = edit(parent, ".", 800, 146, 160, 30, 631)
+    buildDir = edit(parent, ".", 712, 146, 110, 30, 631)
 	setText(buildDir, ".")
-    browseBtn := button(parent, "Browse", 974, 146, 70, 30, 632, "secondary")
-    toLbl := panelLabel(parent, "Timeout", 1052, 150, 70, 24, fontMain)
-    buildTO = edit(parent, "300", 1122, 146, 55, 30, 633)
-    buildCancel = button(parent, "Cancel", 1184, 146, 80, 30, 634, "secondary")
-    buildStrip = panelLabel(parent, "", 282, 186, 1280, 26, fontMain)
-	buildTimerLbl = mutedLabel(parent, "", 1180, 188, 380, 22)
-	buildErrChip = mutedLabel(parent, "", 1272, 150, 120, 22)
-    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1280, 500, 646, fontMono)
+    browseBtn := button(parent, "Browse", 830, 146, 60, 30, 632, "secondary")
+    toLbl := panelLabel(parent, "Timeout", 898, 150, 70, 24, fontMain)
+    buildTO = edit(parent, "300", 968, 146, 45, 30, 633)
+    buildCancel = button(parent, "Cancel", 1020, 146, 70, 30, 634, "secondary")
+    buildStrip = panelLabel(parent, "", 282, 186, 980, 26, fontMain)
+	buildTimerLbl = mutedLabel(parent, "", 900, 188, 340, 22)
+	buildErrChip = mutedLabel(parent, "", 1096, 150, 100, 22)
+    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 980, 500, 646, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
     artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
@@ -289,7 +289,7 @@ func buildOpenErrorAt() {
 		return
 	}
 	copyToClipboard(fmt.Sprintf("%s:%d", be.File, be.Line))
-	c := exec.Command("cmd", "/c", "start", "", be.File)
+	c := exec.Command("cmd", "/c", "start", "", "notepad.exe", be.File)
 	_ = c.Start()
 	setText(readyLabel, fmt.Sprintf("v1.3  -  %s:%d", be.File, be.Line))
 }
