@@ -889,6 +889,10 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			selFromSelection()
 			return 0
 		}
+		if int(wParam&0xffff) == 646 && (wParam>>16)&0xffff == 0x0702 {
+			buildOpenErrorAt()
+			return 0
+		}
 		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
 			if parseMode && parsed != nil {

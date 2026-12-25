@@ -14,6 +14,7 @@ import (
     "strconv"
     "strings"
     "time"
+	"skthunder/internal/thunder"
 )
 
 const (
@@ -31,6 +32,9 @@ var (
     buildOut     uintptr
     buildStrip   uintptr
 	buildTimerLbl uintptr
+	buildErrChip uintptr
+	buildErrs    map[int]thunder.BuildError
+	lastArtifacts string
     buildState   = "empty"
     buildLog     []string
     buildLines   chan string
@@ -54,7 +58,8 @@ func buildBuildPane(parent uintptr) {
     buildCancel = button(parent, "Cancel", 1184, 146, 80, 30, 634, "secondary")
     buildStrip = panelLabel(parent, "", 282, 186, 1280, 26, fontMain)
 	buildTimerLbl = mutedLabel(parent, "", 1180, 188, 380, 22)
-    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1280, 500, 0, fontMono)
+	buildErrChip = mutedLabel(parent, "", 1272, 150, 120, 22)
+    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1280, 500, 646, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
     artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
@@ -62,7 +67,7 @@ func buildBuildPane(parent uintptr) {
 	loadCfgBtn := button(parent, "Load config", 702, 730, 100, 30, 639, "secondary")
 	saveLogBtn := button(parent, "Save log", 812, 730, 90, 30, 640, "secondary")
     g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
-        buildCancel, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
+        buildCancel, buildErrChip, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
     buildGroup = g
     buildSetState("empty")
     procEnableWindow.Call(buildCancel, 0)
@@ -84,7 +89,16 @@ func buildSetState(s string) {
 }
 
 func buildAppend(line string) {
-    buildLog = append(buildLog, time.Now().Format("15:04:05")+"  "+line)
+	prefix := ""
+	if be, ok := thunder.ParseErrorLine(line); ok {
+		if buildErrs == nil {
+			buildErrs = map[int]thunder.BuildError{}
+		}
+		buildErrs[len(buildLog)] = be
+		prefix = "> [!] "
+		setText(buildErrChip, fmt.Sprintf("%d errors", len(buildErrs)))
+	}
+    buildLog = append(buildLog, time.Now().Format("15:04:05")+"  "+prefix+line)
     if len(buildLog) > buildLineCap {
         buildLog = buildLog[len(buildLog)-buildLineCap:]
     }
@@ -107,6 +121,13 @@ func buildKill(reason string) {
 func buildFinish(code int) {
     if code == 0 {
         buildSetState("pass")
+	dir := filepath.Join("artifacts", time.Now().Format("20060102-150405"))
+	if arts, err := thunder.CopyArtifacts([]string{"dist", "out"}, dir, buildStartAt); err == nil {
+		for _, a := range arts {
+			buildAppend("[art] " + a.String())
+		}
+		lastArtifacts = dir
+	}
 	buttonKind[primaryBtn] = "primary"
 	setText(primaryBtn, primaryText("Build Runner"))
 	setText(buildTimerLbl, "")
@@ -139,6 +160,8 @@ func buildStart() {
     }
     buildTimeout = to
     buildLog = nil
+	buildErrs = nil
+	setText(buildErrChip, "")
     setText(buildOut, "")
 
     c := exec.Command("cmd", "/c", cmdline)
@@ -239,10 +262,27 @@ func browseBuildDir() {
 }
 
 func openArtifacts() {
-    dir, _ := filepath.Abs("artifacts")
-    _ = os.MkdirAll(dir, 0o755)
-    c := exec.Command("explorer.exe", dir)
-    _ = c.Start()
+	dir := lastArtifacts
+	if dir == "" {
+		dir = "artifacts"
+	}
+	abs, _ := filepath.Abs(dir)
+	_ = os.MkdirAll(abs, 0o755)
+	c := exec.Command("explorer.exe", abs)
+	_ = c.Start()
+}
+
+func buildOpenErrorAt() {
+	line, _, _ := procSendMessageW.Call(buildOut, 0x00C9, ^uintptr(0), 0)
+	n := int(int32(line))
+	be, ok := buildErrs[n]
+	if !ok {
+		return
+	}
+	copyToClipboard(fmt.Sprintf("%s:%d", be.File, be.Line))
+	c := exec.Command("notepad.exe", be.File)
+	_ = c.Start()
+	setText(readyLabel, fmt.Sprintf("v1.3  -  %s:%d", be.File, be.Line))
 }
 
 func saveDialog(title, defExt string) string {
