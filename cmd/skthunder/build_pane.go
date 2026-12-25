@@ -315,3 +315,75 @@ func buildSaveLog() {
 	}
 	buildAppend("[info] log save: " + p)
 }
+
+var projectPath string
+
+func projectNew() {
+	projectPath = ""
+	setText(buildCmd, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1")
+	setText(buildDir, ".")
+	setText(buildTO, "300")
+	setText(mainWin, "SK Thunder by Sajid Khan v1.3 - CW ProbFixer")
+	buildAppend("[info] naya project")
+}
+
+func projectOpen() {
+	p := openPEDialog()
+	if p == "" {
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		buildAppend("[err] " + err.Error())
+		return
+	}
+	var cfg map[string]string
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		buildAppend("[err] project kharab: " + err.Error())
+		return
+	}
+	if v, ok := cfg["command"]; ok {
+		setText(buildCmd, v)
+	}
+	if v, ok := cfg["dir"]; ok {
+		setText(buildDir, v)
+	}
+	if v, ok := cfg["timeout"]; ok {
+		setText(buildTO, v)
+	}
+	projectPath = p
+	setText(mainWin, "SK Thunder - "+filepath.Base(p))
+	buildAppend("[info] project khula: " + p)
+}
+
+func projectSaveAs() {
+	p := saveDialog("Project save karo", "json")
+	if p == "" {
+		return
+	}
+	projectPath = p
+	projectSave()
+}
+
+func projectSave() {
+	if projectPath == "" {
+		projectSaveAs()
+		return
+	}
+	b, _ := json.MarshalIndent(projectData(), "", "  ")
+	if err := os.WriteFile(projectPath, b, 0o644); err != nil {
+		buildAppend("[err] " + err.Error())
+		return
+	}
+	setText(mainWin, "SK Thunder - "+filepath.Base(projectPath))
+	buildAppend("[info] project save: " + projectPath)
+}
+
+func projectData() map[string]string {
+	return map[string]string{"command": getText(buildCmd), "dir": getText(buildDir), "timeout": getText(buildTO)}
+}
+
+func projectClose() {
+	projectNew()
+	buildAppend("[info] project band")
+}

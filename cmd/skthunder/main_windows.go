@@ -583,6 +583,16 @@ func onCommand(id int) {
 		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
+	case id == 641:
+		projectNew()
+	case id == 642:
+		projectOpen()
+	case id == 643:
+		projectSave()
+	case id == 644:
+		projectSaveAs()
+	case id == 645:
+		projectClose()
 	case id == 638:
 		buildSaveCfg()
 	case id == 639:
@@ -1065,6 +1075,11 @@ func main() {
 	edPalette = edit(mainWin, "", 610, 8, 430, 30, idPalette)
 	label(mainWin, "Command palette...", 625, 13, 220, 20, fontSmall, colMuted, brushEdit)
 	label(mainWin, "Ctrl  K", 965, 13, 60, 20, fontSmall, colMuted, brushEdit)
+	button(mainWin, "New", 1050, 8, 60, 30, 641, "secondary")
+	button(mainWin, "Open", 1116, 8, 60, 30, 642, "secondary")
+	button(mainWin, "Save", 1182, 8, 60, 30, 643, "secondary")
+	button(mainWin, "Save as", 1248, 8, 70, 30, 644, "secondary")
+	button(mainWin, "Close", 1324, 8, 60, 30, 645, "secondary")
 
 	// Sidebar grouped: Analysis / Build / Verify / Keep, Settings neeche alag.
 	y := 58
