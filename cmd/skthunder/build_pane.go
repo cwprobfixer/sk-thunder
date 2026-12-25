@@ -324,6 +324,10 @@ func projectNew() {
 	setText(buildDir, ".")
 	setText(buildTO, "300")
 	setText(mainWin, "SK Thunder by Sajid Khan v1.3 - CW ProbFixer")
+	buildLog = nil
+	setText(buildOut, "")
+	buildSetState("empty")
+	setText(readyLabel, "v1.3  -  naya project")
 	buildAppend("[info] naya project")
 }
 
@@ -354,6 +358,7 @@ func projectOpen() {
 	projectPath = p
 	setText(mainWin, "SK Thunder - "+filepath.Base(p))
 	buildAppend("[info] project khula: " + p)
+	setText(readyLabel, "v1.3  -  project khula")
 }
 
 func projectSaveAs() {
@@ -377,6 +382,7 @@ func projectSave() {
 	}
 	setText(mainWin, "SK Thunder - "+filepath.Base(projectPath))
 	buildAppend("[info] project save: " + projectPath)
+	setText(readyLabel, "v1.3  -  project save")
 }
 
 func projectData() map[string]string {
@@ -385,5 +391,6 @@ func projectData() map[string]string {
 
 func projectClose() {
 	projectNew()
+	setText(readyLabel, "v1.3  -  project band")
 	buildAppend("[info] project band")
 }
