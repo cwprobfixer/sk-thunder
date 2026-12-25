@@ -71,6 +71,7 @@ var (
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procBringToTop       = user32.NewProc("BringWindowToTop")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
+	procGetSaveFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
 )
 
 const (
@@ -152,6 +153,7 @@ var (
 	brushEdit  uintptr
 	brushAcc   uintptr
 	brushAccD  uintptr
+	brushRed   uintptr
 	brushPan2  uintptr
 	fontMain   uintptr
 	fontTitle  uintptr
@@ -180,6 +182,7 @@ func registerClass(name string) {
 		brushEdit, _, _ = procCreateSolidBrush.Call(colEdit)
 		brushAcc, _, _ = procCreateSolidBrush.Call(colAccent)
 		brushAccD, _, _ = procCreateSolidBrush.Call(colAccentD)
+		brushRed, _, _ = procCreateSolidBrush.Call(colRed)
 	}
 	wc := wndClassEx{cbSize: uint32(unsafe.Sizeof(wndClassEx{})), lpfnWndProc: wndProcCallback, hInstance: hInst, hbrBackground: brushBg, lpszClassName: utf16(name)}
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
@@ -530,7 +533,11 @@ func onCommand(id int) {
 			copyToClipboard(selectedStringValue())
 			setText(readyLabel, "v1.3   ●  String copy ho gayi")
 		case "Build Runner":
-			buildStart()
+			if buildState == "running" {
+				buildKill("cancelled")
+			} else {
+				buildStart()
+			}
 		case "Disasm":
 			setText(readyLabel, "v1.3   ●  AOB dummy search: "+getText(edAOB))
 		default:
@@ -576,6 +583,12 @@ func onCommand(id int) {
 		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
+	case id == 638:
+		buildSaveCfg()
+	case id == 639:
+		buildLoadCfg()
+	case id == 640:
+		buildSaveLog()
 	case id == idExportBtn:
 		setText(readyLabel, "v1.3   ●  Export dummy hai, asal report baad me")
 	case id == idSettingsBtn:
@@ -837,6 +850,9 @@ func drawButton(di *drawItem) {
 	case "row":
 		brush = brushPanel
 		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
+	case "danger":
+		brush = brushRed
+		textCol = rgb(40, 8, 8)
 	case "secondary":
 		// Secondary border-only hai, bhara hua nahi — taake ek hi primary nazar aaye.
 		brush = brushBg

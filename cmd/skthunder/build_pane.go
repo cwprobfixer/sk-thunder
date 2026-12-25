@@ -3,6 +3,9 @@
 package main
 
 import (
+	"encoding/json"
+	"syscall"
+	"unsafe"
     "bufio"
     "fmt"
     "os"
@@ -10,7 +13,6 @@ import (
     "path/filepath"
     "strconv"
     "strings"
-    "syscall"
     "time"
 )
 
@@ -28,6 +30,7 @@ var (
     buildTO      uintptr
     buildOut     uintptr
     buildStrip   uintptr
+	buildTimerLbl uintptr
     buildState   = "empty"
     buildLog     []string
     buildLines   chan string
@@ -50,12 +53,16 @@ func buildBuildPane(parent uintptr) {
     buildTO = edit(parent, "300", 1122, 146, 55, 30, 633)
     buildCancel = button(parent, "Cancel", 1184, 146, 80, 30, 634, "secondary")
     buildStrip = panelLabel(parent, "", 282, 186, 1280, 26, fontMain)
+	buildTimerLbl = mutedLabel(parent, "", 1200, 190, 360, 22)
     buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 1280, 500, 0, fontMono)
     clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
     copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
     artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
+	saveCfgBtn := button(parent, "Save config", 592, 730, 100, 30, 638, "secondary")
+	loadCfgBtn := button(parent, "Load config", 702, 730, 100, 30, 639, "secondary")
+	saveLogBtn := button(parent, "Save log", 812, 730, 90, 30, 640, "secondary")
     g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
-        buildCancel, buildStrip, buildOut, clearBtn, copyBtn, artBtn)
+        buildCancel, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn)
     buildGroup = g
     buildSetState("empty")
     procEnableWindow.Call(buildCancel, 0)
@@ -89,6 +96,9 @@ func buildKill(reason string) {
         _ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(buildProc.Process.Pid)).Run()
     }
     buildSetState(reason)
+	buttonKind[primaryBtn] = "primary"
+	setText(primaryBtn, primaryText("Build Runner"))
+	setText(buildTimerLbl, "")
     procEnableWindow.Call(primaryBtn, 1)
     procEnableWindow.Call(buildCancel, 0)
     buildAppend("[warn] build " + reason)
@@ -97,6 +107,9 @@ func buildKill(reason string) {
 func buildFinish(code int) {
     if code == 0 {
         buildSetState("pass")
+	buttonKind[primaryBtn] = "primary"
+	setText(primaryBtn, primaryText("Build Runner"))
+	setText(buildTimerLbl, "")
         buildAppend("[done] exit code 0")
     } else {
         buildSetState("fail")
@@ -153,6 +166,9 @@ func buildStart() {
     buildDone = make(chan int, 1)
     buildStartAt = time.Now()
     buildSetState("running")
+	buttonKind[primaryBtn] = "danger"
+	setText(primaryBtn, "STOP")
+	procInvalidateRect.Call(primaryBtn, 0, 1)
     procEnableWindow.Call(primaryBtn, 0)
     procEnableWindow.Call(buildCancel, 1)
     buildAppend("[run] " + cmdline + "   (dir " + dir + ", timeout " + strconv.Itoa(to) + "s)")
@@ -203,6 +219,14 @@ drain:
         return
     default:
     }
+	if buildTimerLbl != 0 {
+		el := int(time.Since(buildStartAt).Seconds())
+		rem := buildTimeout - el
+		if rem < 0 {
+			rem = 0
+		}
+		setText(buildTimerLbl, fmt.Sprintf("chal raha %ds - baqi %ds", el, rem))
+	}
     if buildTimeout > 0 && time.Since(buildStartAt) > time.Duration(buildTimeout)*time.Second {
         buildKill("timeout")
     }
@@ -219,4 +243,75 @@ func openArtifacts() {
     _ = os.MkdirAll(dir, 0o755)
     c := exec.Command("explorer.exe", dir)
     _ = c.Start()
+}
+
+func saveDialog(title, defExt string) string {
+	buf := make([]uint16, 1024)
+	ofn := openFileName{
+		lStructSize: uint32(unsafe.Sizeof(openFileName{})),
+		hwndOwner:   mainWin,
+		lpstrFile:   &buf[0],
+		nMaxFile:    uint32(len(buf)),
+		lpstrTitle:  utf16(title),
+		lpstrDefExt: utf16(defExt),
+		flags:       0x00000002 | 0x00000800,
+	}
+	r, _, _ := procGetSaveFileNameW.Call(uintptr(unsafe.Pointer(&ofn)))
+	if r == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
+func buildSaveCfg() {
+	p := saveDialog("Build config save karo", "json")
+	if p == "" {
+		return
+	}
+	cfg := map[string]string{"command": getText(buildCmd), "dir": getText(buildDir), "timeout": getText(buildTO)}
+	b, _ := json.MarshalIndent(cfg, "", "  ")
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		buildAppend("[err] " + err.Error())
+		return
+	}
+	buildAppend("[info] config save: " + p)
+}
+
+func buildLoadCfg() {
+	p := openPEDialog()
+	if p == "" {
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		buildAppend("[err] " + err.Error())
+		return
+	}
+	var cfg map[string]string
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		buildAppend("[err] config kharab: " + err.Error())
+		return
+	}
+	if v, ok := cfg["command"]; ok {
+		setText(buildCmd, v)
+	}
+	if v, ok := cfg["dir"]; ok {
+		setText(buildDir, v)
+	}
+	if v, ok := cfg["timeout"]; ok {
+		setText(buildTO, v)
+	}
+	buildAppend("[info] config load: " + p)
+}
+
+func buildSaveLog() {
+	p := saveDialog("Build log save karo", "log")
+	if p == "" {
+		return
+	}
+	if err := os.WriteFile(p, []byte(strings.Join(buildLog, "\r\n")), 0o644); err != nil {
+		buildAppend("[err] " + err.Error())
+		return
+	}
+	buildAppend("[info] log save: " + p)
 }
