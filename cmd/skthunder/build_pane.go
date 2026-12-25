@@ -89,9 +89,30 @@ func buildSetState(s string) {
     }
 }
 
+func cleanErrFile(s string) string {
+	s = strings.TrimSpace(s)
+	for {
+		changed := false
+		for _, pre := range []string{"> [!]", "[err]", "[warn]", "[info]", "[run]", "[done]"} {
+			if strings.HasPrefix(s, pre) {
+				s = strings.TrimSpace(strings.TrimPrefix(s, pre))
+				changed = true
+			}
+		}
+		if len(s) > 9 && s[2] == 0x3A && s[5] == 0x3A {
+			s = strings.TrimSpace(s[8:])
+			changed = true
+		}
+		if !changed {
+			break
+		}
+	}
+	return s
+}
+
 func buildAppend(line string) {
 	prefix := ""
-	if be, ok := thunder.ParseErrorLine(line); ok {
+	if be, ok := thunder.ParseErrorLine(cleanErrFile(line)); ok {
 		if buildErrs == nil {
 			buildErrs = map[int]thunder.BuildError{}
 		}
