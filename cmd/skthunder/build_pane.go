@@ -17,6 +17,7 @@ import (
 const (
     buildLineCap = 5000
     createNewGroup = 0x00000200
+	createNoWindow = 0x08000000
 )
 
 var (
@@ -128,7 +129,7 @@ func buildStart() {
 
     c := exec.Command("cmd", "/c", cmdline)
     c.Dir = dir
-    c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewGroup}
+    c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewGroup | createNoWindow}
     outPipe, err := c.StdoutPipe()
     if err != nil {
         buildAppend("[err] stdout pipe: " + err.Error())
