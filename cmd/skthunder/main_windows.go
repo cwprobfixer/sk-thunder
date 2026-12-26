@@ -553,7 +553,11 @@ func setPane(pane string) {
 	showGroup(stringsGroup, pane == "Strings" && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
-	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner")
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck")
+	showGroup(testGroup, pane == "Test Deck")
+	if pane == "Test Deck" && testDirBox != 0 {
+		setText(testDirBox, app.WS.ProjectDir)
+	}
 	showGroup(buildGroup, pane == "Build Runner")
 	if !isInspector && pane != "Disasm" && pane != "Build Runner" {
 		setText(otherTitle, pane)
@@ -641,6 +645,8 @@ func onCommand(id int) {
 		}
 	case id == idPrimaryBtn:
 		switch currentPane {
+		case "Test Deck":
+			startTests()
 		case "Inspector":
 			if parseMode {
 				if parseDone != nil && parseCancel != nil {
@@ -710,6 +716,14 @@ func onCommand(id int) {
 		buildOpenErrorAt()
 	case id == 648:
 	case id == 650:
+	case id == 652:
+		startTests()
+	case id == 653:
+		cancelTests()
+	case id >= idTestBase && id < idTestBase+testRowCount:
+		if id-idTestBase < len(testResults) {
+			setText(testOutBox, testResults[id-idTestBase].Output)
+		}
 		mapJump()
 		buildShowHistory()
 	case id == 641:
@@ -1167,6 +1181,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		tickCount++
 		pollParse()
 		pollBuild()
+		pollTest()
 		if statusLabel != 0 && app != nil {
 			setText(statusLabel, app.StatusLine())
 		}
@@ -1539,6 +1554,7 @@ func() uintptr {
 
 	buildDisasmPane(mainWin)
 	buildBuildPane(mainWin)
+	buildTestPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
