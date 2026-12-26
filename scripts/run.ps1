@@ -38,7 +38,7 @@ if ($Patch) {
         } else { "koi change nahi - commit skip" }
     }
     if (-not $fail) {
-        git push
+        git push -u origin HEAD
         if ($LASTEXITCODE -ne 0) { $fail = $true }
     }
 }

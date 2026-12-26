@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw "TEST FAIL - commit nahi hui" }
 git add -A
 git commit -m $Msg
 if ($LASTEXITCODE -ne 0) { throw "COMMIT FAIL" }
-git push
+git push -u origin HEAD
 if ($LASTEXITCODE -ne 0) { throw "PUSH FAIL" }
 Stop-Process -Name SK-Thunder -Force -ErrorAction SilentlyContinue
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
