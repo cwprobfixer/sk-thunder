@@ -186,6 +186,51 @@ func buildOutWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintp
 	return r
 }
 
+type charRange struct{ cpMin, cpMax int32 }
+type charFormat2 struct {
+	cbSize          uint32
+	dwMask          uint32
+	dwEffects       uint32
+	yHeight         int32
+	yOffset         int32
+	crTextColor     uint32
+	bCharSet        byte
+	bPitchAndFamily byte
+	szFaceName      [32]uint16
+	dwWeight        uint16
+	sSpacing        uint16
+	crBackColor     uint32
+	lcid            uint32
+	dwReserved      uint32
+	sStyle          int16
+	wKerning        uint16
+	bUnderlineType  byte
+	bAnimation      byte
+	bRevAuthor      byte
+	bUnderlineColor byte
+}
+
+const cfmColor = 0x40000000
+
+func setCharColor(hw uintptr, from, to int, col uintptr) {
+	if hw == 0 || to <= from {
+		return
+	}
+	cr := charRange{cpMin: int32(from), cpMax: int32(to)}
+	procSendMessageW.Call(hw, 0x0437, 0, uintptr(unsafe.Pointer(&cr)))
+	cf := charFormat2{cbSize: uint32(unsafe.Sizeof(charFormat2{})), dwMask: cfmColor, crTextColor: uint32(col)}
+	procSendMessageW.Call(hw, 0x0444, 1, uintptr(unsafe.Pointer(&cf)))
+}
+
+func setCharFormatAll(hw uintptr, col uintptr) {
+	cf := charFormat2{cbSize: uint32(unsafe.Sizeof(charFormat2{})), dwMask: cfmColor, crTextColor: uint32(col)}
+	procSendMessageW.Call(hw, 0x0444, 4, uintptr(unsafe.Pointer(&cf)))
+}
+
+func loadRichEdit() {
+	_, _ = syscall.LoadLibrary("Msftedit.dll")
+}
+
 func registerClass(name string) {
 	hInst, _, _ := procGetModuleHandleW.Call(0)
 	if brushBg == 0 {
@@ -596,7 +641,6 @@ func onCommand(id int) {
 		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
-	case id == 647:
 	case id == 647:
 		buildOpenErrorAt()
 	case id == 648:
@@ -1084,6 +1128,7 @@ func main() {
 	fontMono = makeFont(13, false, "Consolas")
 	fontBig = makeFont(42, true, "Segoe UI")
 	registerClass("SKThunderMain")
+	loadRichEdit()
 	registerClass("SKThunderGuide")
 	mainWin = createWindow("SKThunderMain", "SK Thunder by Sajid Khan v1.3 - CW ProbFixer", wsOverlappedWindow, 20, 20, 1600, 960, 0, 0)
 	if mainWin == 0 {

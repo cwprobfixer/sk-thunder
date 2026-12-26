@@ -53,7 +53,9 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
-	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
+	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
+	procSendMessageW.Call(disasmBox, 0x0443, 0, colEdit)
+	setCharFormatAll(disasmBox, colText)
 	xrefLbl = panelLabel(parent, "Xrefs: -", 282, 770, 700, 24, fontMain)
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
 	prevBtn = button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
@@ -98,6 +100,51 @@ func sectionOf(off int) string {
 	return "-"
 }
 
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f') || c == 'x'
+}
+
+func colorizeDisasm() {
+	if disasmBox == 0 {
+		return
+	}
+	text := getText(disasmBox)
+	lines := strings.Split(text, "\r\n")
+	pos := 0
+	for _, ln := range lines {
+		n := len(ln)
+		if n > 90 {
+			seg := func(a, b int, col uintptr) {
+				if a < 0 {
+					a = 0
+				}
+				if b > n {
+					b = n
+				}
+				setCharColor(disasmBox, pos+a, pos+b, col)
+			}
+			seg(0, 19, colMuted)
+			seg(21, 69, rgb(120, 142, 158))
+			seg(71, 87, rgb(146, 168, 146))
+			seg(90, 105, colAccent)
+			seg(106, n, colText)
+			for k := 106; k < n; k++ {
+				if isHexDigit(ln[k]) {
+					j := k
+					for j < n && isHexDigit(ln[j]) {
+						j++
+					}
+					if j-k >= 2 {
+						setCharColor(disasmBox, pos+k, pos+j, colAmber)
+					}
+					k = j
+				}
+			}
+		}
+		pos += n + 2
+	}
+}
+
 func renderDisasm() {
 	if parsed == nil {
 		setText(disasmBox, "Koi file nahi - Inspector me PE file kholo, phir wapas aao")
@@ -122,6 +169,7 @@ func renderDisasm() {
 		b.WriteString("\r\n")
 	}
 	setText(disasmBox, b.String())
+	colorizeDisasm()
 	end := disasmOffset + len(rows)*thunder.RowBytes
 	if end > len(data) {
 		end = len(data)
