@@ -61,7 +61,7 @@ func buildDisasmPane(parent uintptr) {
 	procSendMessageW.Call(disasmBox, 0x0443, 0, colEdit)
 	setCharFormatAll(disasmBox, colText)
 	xrefLbl = panelLabel(parent, "Xrefs: -", 282, 770, 700, 24, fontMain)
-	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
+	countLbl = mutedLabel(parent, "Showing 0 of 0", 930, 772, 290, 22)
 	prevBtn = button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
 	nextBtn = button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)

@@ -1150,6 +1150,16 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		}
 		onCommand(int(wParam & 0xffff))
 		return 0
+	case 0x020A: // Wheel fallback: box focus na ho to bhi scroll chale.
+		if currentPane == "Disasm" && parsed != nil {
+			d := int(int16(wParam >> 16))
+			if d > 0 {
+				scrollDisasm(-3)
+			} else {
+				scrollDisasm(3)
+			}
+			return 0
+		}
 	case wmDrawItem:
 		drawButton(*(**drawItem)(unsafe.Pointer(&lParam)))
 		return 1
