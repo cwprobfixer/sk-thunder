@@ -35,13 +35,17 @@ const idDisasmBox = 604
 const disasmPageRows = 40
 
 func buildDisasmPane(parent uintptr) {
+	var g []uintptr
 	p := panelLabel(parent, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(parent, "Disasm", 282, 150, 640, 28, fontMain)
+	aobLbl := panelLabel(parent, "AOB", 282, 188, 40, 24, fontMain)
 	edAOB = edit(parent, "48 8B ?? ??", 326, 184, 340, 30, idSearchAOB)
-	panelLabel(parent, "AOB", 282, 188, 40, 24, fontMain)
 	searchBtn := button(parent, "Search AOB", 676, 184, 130, 30, idSearchAOB, "primary")
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
-	disasmGroup = append(disasmGroup, p, disasmTitle, edAOB, searchBtn, buildBtn,
+	jumpLbl := panelLabel(parent, "Jump", 950, 188, 40, 24, fontMain)
+	jumpBox = edit(parent, "", 996, 184, 110, 30, 607)
+	goBtn := button(parent, "Go", 1112, 184, 50, 30, 608, "secondary")
+	g = append(g, p, disasmTitle, aobLbl, edAOB, searchBtn, buildBtn, jumpLbl, jumpBox, goBtn,
 		mutedLabel(parent, "HIT", 282, 222, 40, 20),
 		mutedLabel(parent, "ROW", 310, 222, 40, 20),
 		mutedLabel(parent, "ADDRESS", 345, 222, 100, 20),
@@ -49,27 +53,25 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
-	panelLabel(parent, "Jump", 950, 188, 40, 24, fontMain)
-	jumpBox = edit(parent, "", 996, 184, 110, 30, 607)
-	goBtn := button(parent, "Go", 1112, 184, 50, 30, 608, "secondary")
-	disasmGroup = append(disasmGroup, jumpBox, goBtn)
 	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
-	xrefLbl = panelLabel(parent, "Xrefs: —", 282, 770, 700, 24, fontMain)
+	xrefLbl = panelLabel(parent, "Xrefs: -", 282, 770, 700, 24, fontMain)
 	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
 	prevBtn = button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
 	nextBtn = button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
 	resPanel = panelLabel(parent, "", 1252, 126, 650, 700, fontMain)
-	panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
+	resLbl := panelLabel(parent, "ACTION & RESULTS", 1272, 140, 320, 24, fontMain)
 	resBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 1272, 172, 610, 240, 0, fontMono)
-	panelLabel(parent, "SK AI - MADAD", 1272, 420, 300, 24, fontMain)
+	setText(resBox, "Koi action nahi chala. Pattern likho aur Search AOB dabao.")
+	aiLbl := panelLabel(parent, "SK AI - MADAD", 1272, 420, 300, 24, fontMain)
 	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 330, 0, fontSmall)
 	copyBtn := button(parent, "Copy", 1272, 784, 90, 26, 605, "secondary")
 	guideBtn := button(parent, "Poori guide", 1372, 784, 120, 26, 606, "secondary")
-	disasmGroup = append(disasmGroup, copyBtn, guideBtn)
+	g = append(g, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
 	setText(explainBox, explainText())
-	disasmGroup = append(disasmGroup, explainBox)
-	disasmGroup = append(disasmGroup, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resBox)
+	disasmGroup = g
+	disasmSel = -1
+	renderDisasm()
 }
 
 func disasmLog(kind, msg string) {
@@ -98,7 +100,7 @@ func sectionOf(off int) string {
 
 func renderDisasm() {
 	if parsed == nil {
-		setText(disasmBox, "Koi file nahi · Load PE")
+		setText(disasmBox, "Koi file nahi - Inspector me PE file kholo, phir wapas aao")
 		setText(countLbl, "Showing 0 of 0")
 		setText(xrefLbl, "Xrefs: —")
 		return
@@ -155,6 +157,9 @@ func renderDisasm() {
 	}
 	if readyLabel != 0 {
 		setText(readyLabel, disasmStatusText())
+	if explainBox != 0 {
+		setText(explainBox, explainText())
+	}
 	}
 }
 

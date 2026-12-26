@@ -1,6 +1,15 @@
-# SK Thunder Changelog
+﻿# SK Thunder Changelog
 
-## v1.3 — P2 parsing + risk model (branch up/p2-parsing)
+## v1.4 — P4 build runner (branch feat/p4-buildrunner)
+- Build Runner pane: command/dir/timeout, live stream, exit code, pass/fail/cancel/timeout states.
+- Process layer: `cmd /c`, CREATE_NO_WINDOW, alag stdout/stderr pipes, `taskkill /T /F` tree kill, red STOP, live countdown.
+- Error line par `> [!]` marker aur errors chip; click ya Open button se Notepad sahi file par.
+- Pass par artifact copy + dono taraf sha256 verify, mismatch skip, `sha256sums.txt`.
+- Run history SQLite (logs/history.db), History button aakhri 20 runs.
+- Project file New/Open/Save/Save-as/Close.
+- scripts/collect.ps1, scripts/diag.ps1, scripts/suite.ps1 — fail par khud context, 22 test suite.
+
+## v1.3 â€” P2 parsing + risk model (branch up/p2-parsing)
 - Naya behavior flag ke peeche: `-parse` default off, off ho to P1 dummy data.
 - Flag on par asal file open dialog, sirf file parsing, process attach nahi.
 - Parser pure Go, stdlib `debug/pe`, koi cgo/naya dep nahi. Truncated/bogus PE par panic nahi, error panel, app zinda.
@@ -11,7 +20,7 @@
 - Testdata fixture `internal/thunder/testdata/minimal-pe.bin` 1 KB.
 - P1 layout/colors/panes wahi, redesign nahi.
 
-## v1.2 — P1 UI shell (dummy data)
+## v1.2 â€” P1 UI shell (dummy data)
 - Dono binding images wala layout/panes/colors/spacing/columns/labels, redesign nahi.
 - Sidebar grouped Analysis/Build/Verify/Keep, Settings neeche alag.
 - Ek accent, ek primary button per pane, baqi secondary.
@@ -27,7 +36,7 @@
 - `src/` hataya: asli entry `cmd/skthunder` hai, user code ab `custom/` aur `packs/` me.
 - Demo exe repo me nahi, `demo/main.go` source se build hoti hai.
 
-## v1.1 — P1 Inspector gehra
+## v1.1 â€” P1 Inspector gehra
 - PE headers gehre: SizeOfImage, headers, checksum, characteristics, entry section.
 - Sections table: VA, raw/virt size, entropy bar, exec/write.
 - Imports DLL group me, suspicious imports ishara wajah ke saath.

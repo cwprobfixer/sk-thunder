@@ -9,3 +9,7 @@ shots/
 incoming/
 
 *.bak
+
+demo/broken/
+logs/
+artifacts/

@@ -33,6 +33,8 @@ var (
 	procRegisterClassExW = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
 	procDefWindowProcW   = user32.NewProc("DefWindowProcW")
+	procSetWindowLongPtrW = user32.NewProc("SetWindowLongPtrW")
+	procCallWindowProcW   = user32.NewProc("CallWindowProcW")
 	procGetMessageW      = user32.NewProc("GetMessageW")
 	procTranslateMessage = user32.NewProc("TranslateMessage")
 	procDispatchMessageW = user32.NewProc("DispatchMessageW")
@@ -56,6 +58,7 @@ var (
 	procDrawTextW        = user32.NewProc("DrawTextW")
 	procSetFocus         = user32.NewProc("SetFocus")
 	procGetKeyState      = user32.NewProc("GetKeyState")
+	procGetFocus         = user32.NewProc("GetFocus")
 	procOpenClipboard    = user32.NewProc("OpenClipboard")
 	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
 	procSetClipboardData = user32.NewProc("SetClipboardData")
@@ -70,6 +73,7 @@ var (
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procBringToTop       = user32.NewProc("BringWindowToTop")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
+	procGetSaveFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
 )
 
 const (
@@ -151,6 +155,7 @@ var (
 	brushEdit  uintptr
 	brushAcc   uintptr
 	brushAccD  uintptr
+	brushRed   uintptr
 	brushPan2  uintptr
 	fontMain   uintptr
 	fontTitle  uintptr
@@ -170,6 +175,17 @@ func makeFont(size int, bold bool, face string) uintptr {
 
 var wndProcCallback = syscall.NewCallback(wndProc)
 
+var buildOutOldProc uintptr
+var buildOutProcCallback = syscall.NewCallback(buildOutWndProc)
+
+func buildOutWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
+	r, _, _ := procCallWindowProcW.Call(buildOutOldProc, hwnd, uintptr(message), wParam, lParam)
+	if message == 0x0202 || message == 0x0203 {
+		buildOpenErrorAt()
+	}
+	return r
+}
+
 func registerClass(name string) {
 	hInst, _, _ := procGetModuleHandleW.Call(0)
 	if brushBg == 0 {
@@ -179,6 +195,7 @@ func registerClass(name string) {
 		brushEdit, _, _ = procCreateSolidBrush.Call(colEdit)
 		brushAcc, _, _ = procCreateSolidBrush.Call(colAccent)
 		brushAccD, _, _ = procCreateSolidBrush.Call(colAccentD)
+		brushRed, _, _ = procCreateSolidBrush.Call(colRed)
 	}
 	wc := wndClassEx{cbSize: uint32(unsafe.Sizeof(wndClassEx{})), lpfnWndProc: wndProcCallback, hInstance: hInst, hbrBackground: brushBg, lpszClassName: utf16(name)}
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
@@ -381,13 +398,15 @@ func commaNum(n int) string {
 }
 func subtitleText(pane string) string {
 	switch pane {
+	case "Build Runner":
+		return "Project build - Local only - No cloud"
 	case "Inspector":
 		return "PE Inspector  •  Static analysis  •  No execution"
 	case "Disasm":
 		if parseMode && parsed != nil {
 			return "Loaded: " + filepath.Base(parsed.Path)
 		}
-		return "Disasm  •  Dummy offset view  •  Read-only"
+		return "PE Disasm - File bytes only - No process"
 	case "Strings":
 		if parseMode && parsed != nil {
 			return fmt.Sprintf("Strings  •  %s strings  •  Copy / Send to AOB", commaNum(parsed.StringsTotal))
@@ -426,8 +445,10 @@ func setPane(pane string) {
 	showGroup(emptyGroup, isInspector && !loaded)
 	showGroup(dummyGroup, isInspector && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
-	showGroup(otherGroup, !isInspector && pane != "Disasm")
-	if !isInspector && pane != "Disasm" {
+	showGroup(buildGroup, pane == "Build Runner")
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner")
+	showGroup(buildGroup, pane == "Build Runner")
+	if !isInspector && pane != "Disasm" && pane != "Build Runner" {
 		setText(otherTitle, pane)
 		setText(otherBox, dummyPaneText(pane))
 	}
@@ -445,6 +466,8 @@ func setPane(pane string) {
 	}
 	if pane == "Disasm" {
 		setText(readyLabel, disasmStatusText())
+	} else if pane == "Build Runner" {
+		setText(readyLabel, "v1.3  -  build runner")
 	} else if parseMode && parsed != nil {
 		setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
 			parsed.RiskScore, strings.TrimSuffix(thunder.RiskLabel(parsed.RiskScore), " risk"), len(parsed.Sections)))
@@ -522,6 +545,12 @@ func onCommand(id int) {
 		case "Strings":
 			copyToClipboard(selectedStringValue())
 			setText(readyLabel, "v1.3   ●  String copy ho gayi")
+		case "Build Runner":
+			if buildState == "running" {
+				buildKill("cancelled")
+			} else {
+				buildStart()
+			}
 		case "Disasm":
 			setText(readyLabel, "v1.3   ●  AOB dummy search: "+getText(edAOB))
 		default:
@@ -551,8 +580,43 @@ func onCommand(id int) {
 		openGuideText("Disasm guide", disasmGuide())
 	case id == 607, id == 608:
 		jumpTo()
+	case id == 632:
+		browseBuildDir()
+	case id == 634:
+		if buildState == "running" {
+			buildKill("cancelled")
+		}
+	case id == 635:
+		setText(buildOut, "")
+		buildSetState("empty")
+	case id == 636:
+		setText(readyLabel, "v1.3  -  log copy ho gaya")
+		copyToClipboard(getText(buildOut))
+	case id == 637:
+		openArtifacts()
 	case id == idGuideBtn:
 		openGuide()
+	case id == 647:
+	case id == 647:
+		buildOpenErrorAt()
+	case id == 648:
+		buildShowHistory()
+	case id == 641:
+		projectNew()
+	case id == 642:
+		projectOpen()
+	case id == 643:
+		projectSave()
+	case id == 644:
+		projectSaveAs()
+	case id == 645:
+		projectClose()
+	case id == 638:
+		buildSaveCfg()
+	case id == 639:
+		buildLoadCfg()
+	case id == 640:
+		buildSaveLog()
 	case id == idExportBtn:
 		setText(readyLabel, "v1.3   ●  Export dummy hai, asal report baad me")
 	case id == idSettingsBtn:
@@ -724,8 +788,9 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setPane("Inspector")
 	}
-	setText(readyLabel, fmt.Sprintf("v1.3  ●  risk %d/100 (%s) • %d sections",
-		info.RiskScore, strings.TrimSuffix(thunder.RiskLabel(info.RiskScore), " risk"), len(info.Sections)))
+	if flagPane != "Disasm" {
+		setText(readyLabel, fmt.Sprintf("v1.3  risk %d/100 (%s), %d sections", info.RiskScore, thunder.RiskLabel(info.RiskScore), len(info.Sections)))
+	}
 }
 
 func applyStringRows(list []thunder.FoundString) {
@@ -813,6 +878,9 @@ func drawButton(di *drawItem) {
 	case "row":
 		brush = brushPanel
 		align = uintptr(dtLeft | dtVCenter | dtSingleLine)
+	case "danger":
+		brush = brushRed
+		textCol = rgb(40, 8, 8)
 	case "secondary":
 		// Secondary border-only hai, bhara hua nahi — taake ek hi primary nazar aaye.
 		brush = brushBg
@@ -839,6 +907,10 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			selFromSelection()
 			return 0
 		}
+		if int(wParam&0xffff) == 646 && (wParam>>16)&0xffff == 0x0702 {
+			buildOpenErrorAt()
+			return 0
+		}
 		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
 			if parseMode && parsed != nil {
@@ -854,6 +926,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	case wmTimer:
 		tickCount++
 		pollParse()
+		pollBuild()
 		if statusLabel != 0 && app != nil {
 			setText(statusLabel, app.StatusLine())
 		}
@@ -1024,6 +1097,11 @@ func main() {
 	edPalette = edit(mainWin, "", 610, 8, 430, 30, idPalette)
 	label(mainWin, "Command palette...", 625, 13, 220, 20, fontSmall, colMuted, brushEdit)
 	label(mainWin, "Ctrl  K", 965, 13, 60, 20, fontSmall, colMuted, brushEdit)
+	button(mainWin, "New", 1050, 8, 60, 30, 641, "secondary")
+	button(mainWin, "Open", 1116, 8, 60, 30, 642, "secondary")
+	button(mainWin, "Save", 1182, 8, 60, 30, 643, "secondary")
+	button(mainWin, "Save as", 1248, 8, 70, 30, 644, "secondary")
+	button(mainWin, "Close", 1324, 8, 60, 30, 645, "secondary")
 
 	// Sidebar grouped: Analysis / Build / Verify / Keep, Settings neeche alag.
 	y := 58
@@ -1201,6 +1279,7 @@ func main() {
 	)
 
 	buildDisasmPane(mainWin)
+	buildBuildPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
@@ -1250,6 +1329,16 @@ func main() {
 		}
 		if m.message == 0x0100 && m.wParam == 27 && guideOpen {
 			closeGuide()
+		}
+		if m.message == 0x0100 && m.wParam == 0x41 {
+			ks, _, _ := procGetKeyState.Call(0x11)
+			if int16(ks) < 0 {
+				foc, _, _ := procGetFocus.Call()
+				if foc != 0 {
+					procSendMessageW.Call(foc, 0x00B1, 0, ^uintptr(0))
+				}
+				continue
+			}
 		}
 		if m.message == 0x0100 && m.wParam == 'K' {
 			ks, _, _ := procGetKeyState.Call(0x11)
