@@ -1606,6 +1606,32 @@ func() uintptr {
 		if r == 0 {
 			break
 		}
+		// wheel loop: subclass par bharosa nahi, seedha yahan pakadte hain.
+		if m.message == 0x020A && currentPane == "Disasm" && parsed != nil {
+			d := int(int16(m.wParam >> 16))
+			if d > 0 {
+				scrollDisasm(-3)
+			} else {
+				scrollDisasm(3)
+			}
+			continue
+		}
+		if m.message == 0x0100 && currentPane == "Disasm" && parsed != nil {
+			switch m.wParam {
+			case 0x21:
+				scrollDisasm(-disasmPageRows)
+				continue
+			case 0x22:
+				scrollDisasm(disasmPageRows)
+				continue
+			case 0x24:
+				scrollDisasm(-1 << 24)
+				continue
+			case 0x23:
+				scrollDisasm(1 << 24)
+				continue
+			}
+		}
 		if m.message == 0x0100 && m.wParam == 13 && currentPane == "Disasm" {
 			onCommand(idSearchAOB)
 		}
