@@ -116,15 +116,14 @@ func colorizeDisasm() {
 		n := len(ln)
 		if n > 90 {
 			rowOff := disasmOffset + idx*thunder.RowBytes
-			hitRow := false
 			for _, h := range disasmHits {
 				if h >= rowOff && h < rowOff+thunder.RowBytes {
-					hitRow = true
-					break
+					bi := h - rowOff
+					cc := 21 + bi*3
+					if cc+2 <= 69 {
+						setCharBack(disasmBox, pos+cc, pos+cc+2, rgb(0, 96, 120))
+					}
 				}
-			}
-			if hitRow {
-				setCharBack(disasmBox, pos, pos+n, rgb(20, 48, 64))
 			}
 			if jumpMark >= 0 && jumpMark == rowOff {
 				setCharBack(disasmBox, pos, pos+n, rgb(30, 70, 90))
