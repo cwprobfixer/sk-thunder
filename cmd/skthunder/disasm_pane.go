@@ -191,6 +191,9 @@ func disasmErrorState(name, msg string) {
 }
 
 func renderDisasm() {
+	if mapBox != 0 {
+		procInvalidateRect.Call(mapBox, 0, 0)
+	}
 	if parsed == nil {
 		disasmEmptyState()
 		setText(countLbl, "Showing 0 of 0")

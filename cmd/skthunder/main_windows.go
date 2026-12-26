@@ -972,10 +972,13 @@ func drawButton(di *drawItem) {
 }
 
 func drawMap(di *drawItem) {
+	r := di.rcItem
+	procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&r)), brushBg)
+	edge := rect{left: r.left, top: r.top, right: r.left + 1, bottom: r.bottom}
+	procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&edge)), brushPan2)
 	if parsed == nil {
 		return
 	}
-	r := di.rcItem
 	h := int(r.bottom - r.top)
 	if h <= 0 {
 		return
@@ -986,13 +989,16 @@ func drawMap(di *drawItem) {
 	}
 	for _, hit := range disasmHits {
 		y := r.top + int32(float64(hit)/float64(n)*float64(h))
-		rr := rect{left: r.left + 3, top: y, right: r.right - 3, bottom: y + 1}
+		rr := rect{left: r.left + 4, top: y, right: r.right - 3, bottom: y + 2}
 		procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&rr)), brushAcc)
 	}
 	top := r.top + int32(float64(disasmOffset)/float64(n)*float64(h))
 	view := int32(float64(disasmPageRows*thunder.RowBytes) / float64(n) * float64(h))
 	if view < 3 {
 		view = 3
+	}
+	if top+view > r.bottom {
+		top = r.bottom - view
 	}
 	rr := rect{left: r.left, top: top, right: r.right, bottom: top + view}
 	procFrameRect.Call(di.hDC, uintptr(unsafe.Pointer(&rr)), brushAcc)
