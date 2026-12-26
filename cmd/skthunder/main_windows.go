@@ -72,6 +72,7 @@ var (
 	procFrameRect        = user32.NewProc("FrameRect")
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procBringToTop       = user32.NewProc("BringWindowToTop")
+	procLoadCursorW     = user32.NewProc("LoadCursorW")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 	procGetSaveFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
 )
@@ -242,7 +243,8 @@ func registerClass(name string) {
 		brushAccD, _, _ = procCreateSolidBrush.Call(colAccentD)
 		brushRed, _, _ = procCreateSolidBrush.Call(colRed)
 	}
-	wc := wndClassEx{cbSize: uint32(unsafe.Sizeof(wndClassEx{})), lpfnWndProc: wndProcCallback, hInstance: hInst, hbrBackground: brushBg, lpszClassName: utf16(name)}
+	cursor, _, _ := procLoadCursorW.Call(0, 32512)
+	wc := wndClassEx{cbSize: uint32(unsafe.Sizeof(wndClassEx{})), lpfnWndProc: wndProcCallback, hInstance: hInst, hbrBackground: brushBg, hCursor: cursor, lpszClassName: utf16(name)}
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
 }
 
