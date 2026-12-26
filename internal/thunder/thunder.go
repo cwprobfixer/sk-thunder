@@ -1,4 +1,4 @@
-// Package thunder — SK Thunder by Sajid Khan v1.3 core.
+﻿// Package thunder â€” SK Thunder by Sajid Khan v1.3 core.
 //
 // Scope line (sab se ahem): ye workbench sirf Sajid ki APNI binaries aur
 // projects parhne, build karne, chala kar test karne aur report nikalne ke
@@ -348,7 +348,7 @@ func Inspect(path string) (*PEInfo, error) {
 	return parsePEFile(strings.TrimSpace(path), data)
 }
 
-// parsePE sirf bytes parhta hai — koi process attach nahi, file badli nahi jati.
+// parsePE sirf bytes parhta hai â€” koi process attach nahi, file badli nahi jati.
 func parsePE(path string, data []byte) (*PEInfo, error) {
 	if len(data) < 0x40 || data[0] != 'M' || data[1] != 'Z' {
 		return nil, fmt.Errorf("ye PE file nahi lagti (MZ header nahi mila): %s", path)
@@ -419,6 +419,10 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 		va uint32
 	}
 	var secs []secRaw
+	hdrCursor := int(info.SizeOfHeaders)
+	if hdrCursor <= 0 || hdrCursor > len(data) {
+		hdrCursor = 0x400
+	}
 	for i := 0; i < nSec; i++ {
 		off := secOff + i*40
 		if off+40 > len(data) {
@@ -430,6 +434,20 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 		rawSz := binary.LittleEndian.Uint32(data[off+16:])
 		rawPtr := binary.LittleEndian.Uint32(data[off+20:])
 		chars := binary.LittleEndian.Uint32(data[off+36:])
+		if rawSz == 0 || rawPtr == 0 {
+			sz := int(vsz)
+			if sz > len(data)-hdrCursor {
+				sz = len(data) - hdrCursor
+			}
+			if sz < 0 {
+				sz = 0
+			}
+			rawPtr = uint32(hdrCursor)
+			rawSz = uint32(sz)
+		}
+		if int(rawPtr)+int(rawSz) > hdrCursor {
+			hdrCursor = int(rawPtr) + int(rawSz)
+		}
 		s := Section{Name: name, VirtualAddr: va, Chars: chars, VirtualSz: vsz, RawSz: rawSz, RawPtr: rawPtr,
 			Executable: chars&0x20000000 != 0, Writable: chars&0x80000000 != 0}
 		if int(rawPtr)+int(rawSz) <= len(data) && rawSz > 0 {
@@ -547,9 +565,9 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	// Signature state: certificate table (dir 4) file offset hota hai, RVA nahi.
 	if certOff, certSz := dir(4); certOff != 0 && certSz != 0 {
 		info.CertSize = certSz
-		info.SignatureState = fmt.Sprintf("Signed (certificate table %d bytes, offset 0x%X) — chain verify Windows par hoga", certSz, certOff)
+		info.SignatureState = fmt.Sprintf("Signed (certificate table %d bytes, offset 0x%X) â€” chain verify Windows par hoga", certSz, certOff)
 	} else {
-		info.SignatureState = "Unsigned (certificate table nahi) — SmartScreen aa sakta hai"
+		info.SignatureState = "Unsigned (certificate table nahi) â€” SmartScreen aa sakta hai"
 	}
 	// Overlay: sections ke baad bacha hua data (certificate nikaal kar)
 	var lastEnd int64
@@ -580,7 +598,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	}
 	for _, s := range info.Sections {
 		if s.Entropy > 7.2 {
-			addRisk("Entropy spike", 20, s.Name+" entropy zyada ("+fmt.Sprintf("%.2f", s.Entropy)+") — packed/compressed ho sakta hai")
+			addRisk("Entropy spike", 20, s.Name+" entropy zyada ("+fmt.Sprintf("%.2f", s.Entropy)+") â€” packed/compressed ho sakta hai")
 		}
 		if s.Executable && s.Writable {
 			addRisk("Section permission", 25, s.Name+" executable+writable hai (RWX)")
@@ -595,7 +613,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 			strings.Join(info.Suspicious, ", "))
 	}
 	if info.CertSize == 0 {
-		addRisk("Signature", 10, "Unsigned hai — SmartScreen/AV sawal kar sakta hai")
+		addRisk("Signature", 10, "Unsigned hai â€” SmartScreen/AV sawal kar sakta hai")
 	}
 	if info.OverlaySize > 65536 {
 		addRisk("Overlay", 10, fmt.Sprintf("Sections ke baad %d bytes overlay data hai", info.OverlaySize))
@@ -610,7 +628,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 		addRisk("Mitigation", 10, "NX (NX_COMPAT) off hai")
 	}
 	if !info.HasDebug {
-		addRisk("Symbols", 5, "Debug/PDB directory nahi — symbols nahi milenge")
+		addRisk("Symbols", 5, "Debug/PDB directory nahi â€” symbols nahi milenge")
 	}
 	// Cap 100, breakdown ka jod total ke barabar (ADR 0002).
 	info.RiskBreakdown, score = CapRiskBreakdown(info.RiskBreakdown, 100)
@@ -623,21 +641,23 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 
 func detectCompiler(data []byte, info *PEInfo) string {
 	switch {
-	case bytes.Contains(data, []byte("Go buildinf:")) || bytes.Contains(data, []byte("runtime.main")):
-		return "Go"
 	case info.HasCLR:
 		return ".NET (CLR)"
-	case bytes.Contains(data, []byte("Rich")) && bytes.Contains(data, []byte("Microsoft")):
+	case bytes.Contains(data, []byte("Go buildinf:")) && bytes.Contains(data, []byte("runtime.goexit")):
+		return "Go"
+	case bytes.Contains(data, []byte("Embarcadero")) || bytes.Contains(data, []byte("Borland")) ||
+		bytes.Contains(data, []byte("Delphi")) || bytes.Contains(data, []byte("System.pas")):
+		return "Delphi / Embarcadero"
+	case bytes.Contains(data, []byte("RSDS")) && bytes.Contains(data, []byte(".pdb")):
 		return "MSVC (Visual Studio)"
 	case bytes.Contains(data, []byte("GCC:")) || bytes.Contains(data, []byte("mingw")):
 		return "GCC / MinGW"
 	case bytes.Contains(data, []byte("rustc")):
 		return "Rust"
-	case bytes.Contains(data, []byte("Borland")) || bytes.Contains(data, []byte("Delphi")):
-		return "Delphi / Borland"
-	default:
-		return "Maloom nahi (signature nahi mila)"
+	case bytes.Contains(data, []byte("qtmetad")) || bytes.Contains(data, []byte("QWidget")):
+		return "C++ / Qt"
 	}
+	return "Maloom nahi (signature nahi mila)"
 }
 
 func (i *PEInfo) String() string {
@@ -673,7 +693,7 @@ func (i *PEInfo) String() string {
 			b.WriteString("  ! " + si + "\n")
 		}
 	}
-	fmt.Fprintf(&b, "Risk score: %d/100 — breakdown:\n", i.RiskScore)
+	fmt.Fprintf(&b, "Risk score: %d/100 â€” breakdown:\n", i.RiskScore)
 	for _, r := range i.RiskBreakdown {
 		fmt.Fprintf(&b, "  [%s +%d] %s\n", r.Category, r.Points, r.Detail)
 	}

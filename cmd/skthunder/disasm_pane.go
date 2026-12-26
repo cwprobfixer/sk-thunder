@@ -28,6 +28,8 @@ var (
 	nextBtn       uintptr
 	jumpBox       uintptr
 	logLines     []string
+	mapBox       uintptr
+	jumpMark     = -1
 )
 
 const idDisasmBox = 604
@@ -39,7 +41,7 @@ func buildDisasmPane(parent uintptr) {
 	p := panelLabel(parent, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(parent, "Disasm", 282, 150, 640, 28, fontMain)
 	aobLbl := panelLabel(parent, "AOB", 282, 188, 40, 24, fontMain)
-	edAOB = edit(parent, "48 8B ?? ??", 326, 184, 340, 30, idSearchAOB)
+	edAOB = edit(parent, "48 8B ?? ??", 326, 184, 340, 30, 649)
 	searchBtn := button(parent, "Search AOB", 676, 184, 130, 30, idSearchAOB, "primary")
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
 	jumpLbl := panelLabel(parent, "Jump", 950, 188, 40, 24, fontMain)
@@ -53,9 +55,13 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
-	disasmBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
+	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|0x80, 282, 246, 924, 516, idDisasmBox, fontMono)
+	disasmBoxOldProc, _, _ = procSetWindowLongPtrW.Call(disasmBox, 3, disasmBoxProcCallback)
+	mapBox = button(parent, "", 1212, 246, 24, 516, 650, "map")
+	procSendMessageW.Call(disasmBox, 0x0443, 0, colEdit)
+	setCharFormatAll(disasmBox, colText)
 	xrefLbl = panelLabel(parent, "Xrefs: -", 282, 770, 700, 24, fontMain)
-	countLbl = mutedLabel(parent, "Showing 0 of 0", 1000, 772, 220, 22)
+	countLbl = mutedLabel(parent, "Showing 0 of 0", 930, 772, 290, 22)
 	prevBtn = button(parent, "Prev Page", 282, 800, 110, 30, 601, "secondary")
 	nextBtn = button(parent, "Next Page", 402, 800, 110, 30, 602, "secondary")
 	logBox = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 838, 1588, 44, 0, fontSmall)
@@ -67,7 +73,7 @@ func buildDisasmPane(parent uintptr) {
 	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 330, 0, fontSmall)
 	copyBtn := button(parent, "Copy", 1272, 784, 90, 26, 605, "secondary")
 	guideBtn := button(parent, "Poori guide", 1372, 784, 120, 26, 606, "secondary")
-	g = append(g, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
+	g = append(g, disasmBox, mapBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
 	setText(explainBox, explainText())
 	disasmGroup = g
 	disasmSel = -1
@@ -98,9 +104,99 @@ func sectionOf(off int) string {
 	return "-"
 }
 
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f') || c == 'x'
+}
+
+func colorizeDisasm() {
+	if disasmBox == 0 {
+		return
+	}
+	text := getText(disasmBox)
+	lines := strings.Split(text, "\r\n")
+	pos := 0
+	for idx, ln := range lines {
+		n := len(ln)
+		if n > 90 {
+			rowOff := disasmOffset + idx*thunder.RowBytes
+			for _, h := range disasmHits {
+				if h >= rowOff && h < rowOff+thunder.RowBytes {
+					bi := h - rowOff
+					cc := 21 + bi*3
+					if cc+2 <= 69 {
+						setCharBack(disasmBox, pos+cc, pos+cc+2, rgb(0, 96, 120))
+					}
+				}
+			}
+			if jumpMark >= 0 && jumpMark == rowOff {
+				setCharBack(disasmBox, pos, pos+n, rgb(30, 70, 90))
+			}
+			seg := func(a, b int, col uintptr) {
+				if a < 0 {
+					a = 0
+				}
+				if b > n {
+					b = n
+				}
+				setCharColor(disasmBox, pos+a, pos+b, col)
+			}
+			seg(0, 19, colMuted)
+			seg(21, 69, rgb(120, 142, 158))
+			seg(71, 87, rgb(146, 168, 146))
+			seg(90, 105, colAccent)
+			seg(106, n, colText)
+			for k := 106; k < n; k++ {
+				if isHexDigit(ln[k]) {
+					j := k
+					for j < n && isHexDigit(ln[j]) {
+						j++
+					}
+					if j-k >= 2 {
+						setCharColor(disasmBox, pos+k, pos+j, colAmber)
+					}
+					k = j
+				}
+			}
+		}
+		pos += n + 2
+	}
+}
+
+func disasmEmptyState() {
+	setText(disasmBox, "Koi file nahi khuli.\r\n\r\nDisasm pane file ke bytes dikhata hai, 16 per line, offset aur ASCII ke sath.\r\n\r\n1. Inspector me PE file kholo dabao.\r\n2. File chun lo, phir yahan wapas aao.\r\n3. AOB box me pattern likho, masalan 48 8B ?? ?? - live search chalti hai.")
+	setText(countLbl, "Showing 0 of 0")
+	setText(xrefLbl, "Xrefs: -")
+	if prevBtn != 0 {
+		procEnableWindow.Call(prevBtn, 0)
+	}
+	if nextBtn != 0 {
+		procEnableWindow.Call(nextBtn, 0)
+	}
+}
+
+func disasmLoadingState(name string) {
+	setText(disasmBox, name+" parh raha hun...\r\n\r\nBytes load hone ke baad grid khud bhar jayegi.")
+	setText(countLbl, "Showing 0 of 0")
+	if prevBtn != 0 {
+		procEnableWindow.Call(prevBtn, 0)
+	}
+	if nextBtn != 0 {
+		procEnableWindow.Call(nextBtn, 0)
+	}
+}
+
+func disasmErrorState(name, msg string) {
+	setText(disasmBox, name+" parse nahi hui.\r\n\r\n"+msg+"\r\n\r\nKya karein:\r\n - file truncated lagti hai, dobara export karo\r\n - Inspector me doosri file kholo\r\n - phir Disasm par wapas aao")
+	setText(countLbl, "Showing 0 of 0")
+	setText(xrefLbl, "Xrefs: -")
+}
+
 func renderDisasm() {
+	if mapBox != 0 {
+		procInvalidateRect.Call(mapBox, 0, 0)
+	}
 	if parsed == nil {
-		setText(disasmBox, "Koi file nahi - Inspector me PE file kholo, phir wapas aao")
+		disasmEmptyState()
 		setText(countLbl, "Showing 0 of 0")
 		setText(xrefLbl, "Xrefs: —")
 		return
@@ -122,6 +218,7 @@ func renderDisasm() {
 		b.WriteString("\r\n")
 	}
 	setText(disasmBox, b.String())
+	colorizeDisasm()
 	end := disasmOffset + len(rows)*thunder.RowBytes
 	if end > len(data) {
 		end = len(data)
@@ -163,6 +260,21 @@ func renderDisasm() {
 	}
 }
 
+func scrollDisasm(rows int) {
+	if parsed == nil {
+		return
+	}
+	off := disasmOffset + rows*thunder.RowBytes
+	if off < 0 {
+		off = 0
+	}
+	if m := len(parsed.Data) - 1; off > m {
+		off = m
+	}
+	disasmOffset = (off / thunder.RowBytes) * thunder.RowBytes
+	renderDisasm()
+}
+
 func disasmPage(dir int) {
 	if parsed == nil {
 		return
@@ -176,6 +288,7 @@ func disasmPage(dir int) {
 		next = ((len(parsed.Data)-1)/step)*step
 	}
 	disasmOffset = next
+	jumpMark = -1
 	disasmSel = -1
 	renderDisasm()
 }
@@ -356,6 +469,7 @@ func jumpTo() {
 		return
 	}
 	disasmOffset = int(v) &^ 15
+	jumpMark = disasmOffset
 	disasmSel = -1
 	renderDisasm()
 }
@@ -438,3 +552,4 @@ func confidence(data []byte, from, to int) []string {
 	}
 	return out
 }
+

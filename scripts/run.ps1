@@ -5,8 +5,7 @@
     [switch]$Suite
 )
 $ErrorActionPreference = "Continue"
-$repo = "E:\SKThunder"
-Set-Location $repo
+Set-Location "E:\SKThunder"
 
 if (Test-Path demo\broken) {
     Remove-Item demo\broken -Recurse -Force
@@ -14,11 +13,20 @@ if (Test-Path demo\broken) {
 }
 
 $fail = $false
+$skip = $false
 if ($Patch) {
     $Patch = (Resolve-Path $Patch).Path
-    & powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1 -Patch $Patch -Msg $Msg
+    $before = (git status --porcelain=v1 | Out-String)
+    & powershell -ExecutionPolicy Bypass -File $Patch
     if ($LASTEXITCODE -ne 0) { $fail = $true }
-} else {
+    $after = (git status --porcelain=v1 | Out-String)
+    if (-not $fail -and $before -eq $after) {
+        "PATCH ALREADY APPLIED - koi change nahi, build skip"
+        $skip = $true
+    }
+}
+
+if (-not $fail -and -not $skip) {
     $b = & go build ./... 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { "BUILD FAIL"; $b.TrimEnd(); $fail = $true }
     if (-not $fail) {
@@ -38,7 +46,7 @@ if ($Patch) {
         } else { "koi change nahi - commit skip" }
     }
     if (-not $fail) {
-        git push
+        git push -u origin HEAD
         if ($LASTEXITCODE -ne 0) { $fail = $true }
     }
 }
