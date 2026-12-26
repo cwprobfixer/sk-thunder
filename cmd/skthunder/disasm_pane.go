@@ -39,7 +39,7 @@ func buildDisasmPane(parent uintptr) {
 	p := panelLabel(parent, "", 262, 126, 1640, 760, fontMain)
 	disasmTitle = panelLabel(parent, "Disasm", 282, 150, 640, 28, fontMain)
 	aobLbl := panelLabel(parent, "AOB", 282, 188, 40, 24, fontMain)
-	edAOB = edit(parent, "48 8B ?? ??", 326, 184, 340, 30, idSearchAOB)
+	edAOB = edit(parent, "48 8B ?? ??", 326, 184, 340, 30, 649)
 	searchBtn := button(parent, "Search AOB", 676, 184, 130, 30, idSearchAOB, "primary")
 	buildBtn := button(parent, "Build AOB", 816, 184, 120, 30, 603, "secondary")
 	jumpLbl := panelLabel(parent, "Jump", 950, 188, 40, 24, fontMain)
@@ -486,3 +486,4 @@ func confidence(data []byte, from, to int) []string {
 	}
 	return out
 }
+

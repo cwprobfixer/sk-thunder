@@ -958,6 +958,10 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			return 0
 		}
 		// Strings filter: EN_CHANGE (0x300) par parsed strings filter karo.
+		if int(wParam&0xffff) == 649 && (wParam>>16)&0xffff == 0x300 {
+			searchAOB()
+			return 0
+		}
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
 			if parseMode && parsed != nil {
 				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilter)))
@@ -1398,3 +1402,4 @@ func main() {
 		procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
 	}
 }
+
