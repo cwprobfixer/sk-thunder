@@ -28,6 +28,7 @@ var (
 	nextBtn       uintptr
 	jumpBox       uintptr
 	logLines     []string
+	mapBox       uintptr
 	jumpMark     = -1
 )
 
@@ -54,7 +55,8 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
-	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 950, 516, idDisasmBox, fontMono)
+	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 924, 516, idDisasmBox, fontMono)
+	mapBox = button(parent, "", 1212, 246, 24, 516, 650, "map")
 	procSendMessageW.Call(disasmBox, 0x0443, 0, colEdit)
 	setCharFormatAll(disasmBox, colText)
 	xrefLbl = panelLabel(parent, "Xrefs: -", 282, 770, 700, 24, fontMain)
@@ -70,7 +72,7 @@ func buildDisasmPane(parent uintptr) {
 	explainBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 1272, 448, 610, 330, 0, fontSmall)
 	copyBtn := button(parent, "Copy", 1272, 784, 90, 26, 605, "secondary")
 	guideBtn := button(parent, "Poori guide", 1372, 784, 120, 26, 606, "secondary")
-	g = append(g, disasmBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
+	g = append(g, disasmBox, mapBox, xrefLbl, countLbl, prevBtn, nextBtn, logBox, resPanel, resLbl, resBox, aiLbl, explainBox, copyBtn, guideBtn)
 	setText(explainBox, explainText())
 	disasmGroup = g
 	disasmSel = -1

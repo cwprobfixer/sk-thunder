@@ -73,6 +73,9 @@ var (
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procBringToTop       = user32.NewProc("BringWindowToTop")
 	procLoadCursorW     = user32.NewProc("LoadCursorW")
+	procGetCursorPos     = user32.NewProc("GetCursorPos")
+	procScreenToClient   = user32.NewProc("ScreenToClient")
+	procGetClientRect    = user32.NewProc("GetClientRect")
 	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 	procGetSaveFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
 )
@@ -658,6 +661,8 @@ func onCommand(id int) {
 	case id == 647:
 		buildOpenErrorAt()
 	case id == 648:
+	case id == 650:
+		mapJump()
 		buildShowHistory()
 	case id == 641:
 		projectNew()
@@ -941,12 +946,18 @@ func drawButton(di *drawItem) {
 	case "danger":
 		brush = brushRed
 		textCol = rgb(40, 8, 8)
+	case "map":
+		brush = brushBg
 	case "secondary":
 		// Secondary border-only hai, bhara hua nahi — taake ek hi primary nazar aaye.
 		brush = brushBg
 		textCol = colMuted
 	}
 	procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&di.rcItem)), brush)
+	if kind == "map" {
+		drawMap(di)
+		return
+	}
 	if kind == "secondary" {
 		procFrameRect.Call(di.hDC, uintptr(unsafe.Pointer(&di.rcItem)), brushPan2)
 	}
@@ -958,6 +969,53 @@ func drawButton(di *drawItem) {
 		r.left += 12
 	}
 	procDrawTextW.Call(di.hDC, uintptr(unsafe.Pointer(utf16(text))), uintptr(len([]rune(text))), uintptr(unsafe.Pointer(&r)), align)
+}
+
+func drawMap(di *drawItem) {
+	if parsed == nil {
+		return
+	}
+	r := di.rcItem
+	h := int(r.bottom - r.top)
+	if h <= 0 {
+		return
+	}
+	n := len(parsed.Data)
+	if n <= 0 {
+		return
+	}
+	for _, hit := range disasmHits {
+		y := r.top + int32(float64(hit)/float64(n)*float64(h))
+		rr := rect{left: r.left + 3, top: y, right: r.right - 3, bottom: y + 1}
+		procFillRect.Call(di.hDC, uintptr(unsafe.Pointer(&rr)), brushAcc)
+	}
+	top := r.top + int32(float64(disasmOffset)/float64(n)*float64(h))
+	view := int32(float64(disasmPageRows*thunder.RowBytes) / float64(n) * float64(h))
+	if view < 3 {
+		view = 3
+	}
+	rr := rect{left: r.left, top: top, right: r.right, bottom: top + view}
+	procFrameRect.Call(di.hDC, uintptr(unsafe.Pointer(&rr)), brushAcc)
+}
+
+func mapJump() {
+	if parsed == nil || mapBox == 0 {
+		return
+	}
+	var pt struct{ x, y int32 }
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	procScreenToClient.Call(mapBox, uintptr(unsafe.Pointer(&pt)))
+	var rc rect
+	procGetClientRect.Call(mapBox, uintptr(unsafe.Pointer(&rc)))
+	h := int(rc.bottom)
+	if h <= 0 {
+		return
+	}
+	off := int(float64(pt.y) / float64(h) * float64(len(parsed.Data)))
+	disasmOffset = (off / thunder.RowBytes) * thunder.RowBytes
+	jumpMark = disasmOffset
+	disasmSel = -1
+	renderDisasm()
 }
 
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
