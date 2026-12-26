@@ -55,7 +55,8 @@ func buildDisasmPane(parent uintptr) {
 		mutedLabel(parent, "ASCII", 779, 222, 100, 20),
 		mutedLabel(parent, "INSTRUCTION", 912, 222, 130, 20),
 		mutedLabel(parent, "OPERANDS", 1059, 222, 200, 20))
-	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 246, 924, 516, idDisasmBox, fontMono)
+	disasmBox = control(parent, "RICHEDIT50W", "", esMultiline|esReadOnly|0x80, 282, 246, 924, 516, idDisasmBox, fontMono)
+	disasmBoxOldProc, _, _ = procSetWindowLongPtrW.Call(disasmBox, 3, disasmBoxProcCallback)
 	mapBox = button(parent, "", 1212, 246, 24, 516, 650, "map")
 	procSendMessageW.Call(disasmBox, 0x0443, 0, colEdit)
 	setCharFormatAll(disasmBox, colText)
@@ -257,6 +258,21 @@ func renderDisasm() {
 		setText(explainBox, explainText())
 	}
 	}
+}
+
+func scrollDisasm(rows int) {
+	if parsed == nil {
+		return
+	}
+	off := disasmOffset + rows*thunder.RowBytes
+	if off < 0 {
+		off = 0
+	}
+	if m := len(parsed.Data) - 1; off > m {
+		off = m
+	}
+	disasmOffset = (off / thunder.RowBytes) * thunder.RowBytes
+	renderDisasm()
 }
 
 func disasmPage(dir int) {

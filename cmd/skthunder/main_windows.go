@@ -182,6 +182,39 @@ var wndProcCallback = syscall.NewCallback(wndProc)
 var buildOutOldProc uintptr
 var buildOutProcCallback = syscall.NewCallback(buildOutWndProc)
 
+var disasmBoxOldProc uintptr
+var disasmBoxProcCallback = syscall.NewCallback(disasmBoxWndProc)
+
+func disasmBoxWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
+	switch message {
+	case 0x020A:
+		d := int(int16(wParam >> 16))
+		if d > 0 {
+			scrollDisasm(-3)
+		} else {
+			scrollDisasm(3)
+		}
+		return 0
+	case 0x0100:
+		switch wParam {
+		case 0x21:
+			scrollDisasm(-disasmPageRows)
+			return 0
+		case 0x22:
+			scrollDisasm(disasmPageRows)
+			return 0
+		case 0x24:
+			scrollDisasm(-1 << 24)
+			return 0
+		case 0x23:
+			scrollDisasm(1 << 24)
+			return 0
+		}
+	}
+	r, _, _ := procCallWindowProcW.Call(disasmBoxOldProc, hwnd, uintptr(message), wParam, lParam)
+	return r
+}
+
 func buildOutWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	r, _, _ := procCallWindowProcW.Call(buildOutOldProc, hwnd, uintptr(message), wParam, lParam)
 	if message == 0x0202 || message == 0x0203 {
@@ -403,6 +436,13 @@ var (
 	dummyGroup    []uintptr
 	disasmGroup   []uintptr
 	otherGroup    []uintptr
+	stringsGroup   []uintptr
+	stringRows2    []uintptr
+	edFilterS      uintptr
+	stringsCountLbl  uintptr
+	stringsFooterLbl uintptr
+	inspStrCountLbl  uintptr
+	inspStrFootLbl   uintptr
 	navButtons    []uintptr
 	parseMode     bool
 	flagFile      string
@@ -414,6 +454,10 @@ var (
 	sectionRows   []uintptr
 	stringRows    []uintptr
 	riskRows      []uintptr
+	compIconLbl  uintptr
+	compNameLbl  uintptr
+	compVerLbl   uintptr
+	compConfLbl  uintptr
 	riskTotalLbl  uintptr
 	riskLabelLbl  uintptr
 	riskPanelLbl  uintptr
@@ -505,7 +549,8 @@ func setPane(pane string) {
 	// Inspector/Strings dummy data ek hi binding layout me hai.
 	isInspector := pane == "Inspector" || pane == "Strings"
 	showGroup(emptyGroup, isInspector && !loaded)
-	showGroup(dummyGroup, isInspector && loaded)
+	showGroup(dummyGroup, pane == "Inspector" && loaded)
+	showGroup(stringsGroup, pane == "Strings" && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
 	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner")
@@ -583,6 +628,9 @@ func onCommand(id int) {
 		setText(disasmBox, fmt.Sprintf("%s  48 8B 05 12 34 00 00    mov rax, [rip+0x3412]\n%s  48 85 C0                test rax, rax\n%s  74 0A                   je  +0x0A\n%s  E8 20 01 00 00          call 0x%X\n\nDummy data — koi parsing nahi, read-only shell hai.",
 			s.Offset, s.Offset, s.Offset, s.Offset, 0x401200))
 	case id >= idStringBase && id < idStringBase+len(thunder.DummyStrings):
+	case id >= 520 && id < 534:
+		selectedStr = id - 520
+		setText(readyLabel, "v1.3   ●  String selected: "+selectedStringValue())
 		selectedStr = id - idStringBase
 		setText(readyLabel, "v1.3   ●  String selected: "+selectedStringValue())
 	case id == idOpenPEBtn:
@@ -783,12 +831,38 @@ func riskColFor(score int) uintptr {
 	}
 }
 
+func compilerIcon(c string) string {
+	switch {
+	case c == "Go":
+		return "go"
+	case strings.HasPrefix(c, "Delphi"):
+		return "D"
+	case strings.HasPrefix(c, "MSVC"):
+		return "MS"
+	case strings.HasPrefix(c, ".NET"):
+		return ".N"
+	case strings.HasPrefix(c, "Rust"):
+		return "rs"
+	case strings.HasPrefix(c, "C++"):
+		return "C++"
+	}
+	return "?"
+}
+
 func applyParsed(info *thunder.PEInfo) {
 	parsed = info
 	loaded = true
 	parsedStrings = info.Strings
 	setText(fileTitleLbl, filepath.Base(info.Path)+"   "+map[bool]string{true: "PE32+", false: "PE32"}[info.Is64]+"   "+info.Compiler)
 	setText(filePathLbl, info.Path)
+	setText(compIconLbl, compilerIcon(info.Compiler))
+	setText(compNameLbl, info.Compiler)
+	setText(compVerLbl, "")
+	if strings.HasPrefix(info.Compiler, "Maloom") {
+		setText(compConfLbl, "—")
+	} else {
+		setText(compConfLbl, "85%")
+	}
 	for i, hw := range sectionRows {
 		if i < len(info.Sections) {
 			sec := info.Sections[i]
@@ -871,6 +945,28 @@ func applyStringRows(list []thunder.FoundString) {
 			setText(hw, "")
 		}
 	}
+	for i, hw := range stringRows2 {
+		if i < len(list) {
+			st := list[i]
+			v := st.Value
+			if len(v) > 66 {
+				v = v[:66]
+			}
+			setText(hw, fmt.Sprintf("0x%08X     %-66s %-10s %d", st.Offset, v, st.Type, st.Length))
+		} else {
+			setText(hw, "")
+		}
+	}
+	cnt := commaNum(len(list)) + " found"
+	setText(inspStrCountLbl, cnt)
+	setText(stringsCountLbl, cnt)
+	n := len(list)
+	if n > len(stringRows2) {
+		n = len(stringRows2)
+	}
+	foot := fmt.Sprintf("Showing %d of %s", n, commaNum(len(list)))
+	setText(inspStrFootLbl, foot)
+	setText(stringsFooterLbl, foot)
 }
 
 func selectedStringValue() string {
@@ -1041,6 +1137,12 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			return 0
 		}
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
+		if int(wParam&0xffff) == 651 && (wParam>>16)&0xffff == 0x300 {
+			if parseMode && parsed != nil {
+				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilterS)))
+			}
+			return 0
+		}
 			if parseMode && parsed != nil {
 				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilter)))
 			}
@@ -1326,7 +1428,10 @@ func main() {
 		// Strings table.
 		panelLabel(mainWin, "", 262, 626, 818, 252, fontMain),
 		panelLabel(mainWin, "Strings", 282, 636, 100, 26, fontMain),
-		mutedLabel(mainWin, "1,284 found", 370, 640, 100, 22),
+func() uintptr {
+		inspStrCountLbl = mutedLabel(mainWin, "1,284 found", 370, 640, 100, 22)
+		return inspStrCountLbl
+	}(),
 	)
 	edFilter = edit(mainWin, "", 800, 634, 240, 28, idFilter)
 	dummyGroup = append(dummyGroup, edFilter,
@@ -1344,7 +1449,10 @@ func main() {
 		dummyGroup = append(dummyGroup, hw)
 	}
 	dummyGroup = append(dummyGroup,
-		mutedLabel(mainWin, "Showing 6 of 1,284", 282, 842, 180, 22),
+func() uintptr {
+		inspStrFootLbl = mutedLabel(mainWin, "Showing 6 of 1,284", 282, 842, 180, 22)
+		return inspStrFootLbl
+	}(),
 		button(mainWin, "Copy", 760, 838, 90, 30, idCopyString, "secondary"),
 		button(mainWin, "Send to AOB", 862, 838, 130, 30, idSendAOB, "secondary"),
 		label(mainWin, "View all strings  ›", 1000, 842, 70, 22, fontSmall, colAccent, brushPanel),
@@ -1390,11 +1498,23 @@ func main() {
 		panelLabel(mainWin, "", 1092, 438, 478, 190, fontMain),
 		panelLabel(mainWin, "Compiler Signature", 1112, 450, 240, 26, fontMain),
 		label(mainWin, "Detected  ✓", 1430, 450, 120, 24, fontSmall, colAccent, brushPanel),
-		label(mainWin, "go", 1112, 492, 52, 44, fontTitle, colAccent, brushPanel),
-		panelLabel(mainWin, "Go", 1180, 490, 120, 28, fontMain),
-		mutedLabel(mainWin, "Go 1.22.5  •  gc", 1180, 520, 180, 22),
+func() uintptr {
+		compIconLbl = label(mainWin, "?", 1112, 492, 52, 44, fontTitle, colAccent, brushPanel)
+		return compIconLbl
+	}(),
+func() uintptr {
+		compNameLbl = panelLabel(mainWin, "Maloom nahi", 1180, 490, 220, 28, fontMain)
+		return compNameLbl
+	}(),
+func() uintptr {
+		compVerLbl = mutedLabel(mainWin, "", 1180, 520, 180, 22)
+		return compVerLbl
+	}(),
 		mutedLabel(mainWin, "Confidence", 1440, 490, 110, 20),
-		panelLabel(mainWin, "98%", 1460, 512, 80, 30, fontTitle),
+func() uintptr {
+		compConfLbl = panelLabel(mainWin, "—", 1460, 512, 80, 30, fontTitle)
+		return compConfLbl
+	}(),
 		mutedLabel(mainWin, "Runtime", 1112, 562, 100, 20), panelLabel(mainWin, "runtime.main", 1112, 584, 140, 22, fontMain),
 		mutedLabel(mainWin, "OS", 1280, 562, 80, 20), panelLabel(mainWin, "windows/amd64", 1280, 584, 150, 22, fontMain),
 		mutedLabel(mainWin, "Build ID", 1450, 562, 100, 20), panelLabel(mainWin, "-buildid=...p7Xk9q2", 1430, 584, 130, 22, fontSmall),
@@ -1413,6 +1533,38 @@ func main() {
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
 	otherGroup = []uintptr{panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), otherTitle, otherBox}
+	stringsGroup = append(stringsGroup,
+		panelLabel(mainWin, "", 262, 126, 818, 720, fontMain),
+		panelLabel(mainWin, "Strings", 282, 140, 100, 26, fontMain),
+		func() uintptr {
+			stringsCountLbl = mutedLabel(mainWin, "0 found", 370, 144, 200, 22)
+			return stringsCountLbl
+		}(),
+	)
+	edFilterS = edit(mainWin, "", 800, 138, 240, 28, 651)
+	stringsGroup = append(stringsGroup,
+		edFilterS,
+		label(mainWin, "Filter strings...", 812, 143, 160, 20, fontSmall, colMuted, brushEdit),
+		mutedLabel(mainWin, "ADDRESS", 282, 174, 110, 20),
+		mutedLabel(mainWin, "STRING", 410, 174, 300, 20),
+		mutedLabel(mainWin, "TYPE", 850, 174, 80, 20),
+		mutedLabel(mainWin, "LENGTH", 970, 174, 80, 20),
+	)
+	for i := 0; i < 14; i++ {
+		hw := button(mainWin, "", 282, 200+i*26, 778, 24, 520+i, "row")
+		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
+		stringRows2 = append(stringRows2, hw)
+		stringsGroup = append(stringsGroup, hw)
+	}
+	stringsGroup = append(stringsGroup,
+		func() uintptr {
+			stringsFooterLbl = mutedLabel(mainWin, "Showing 0 of 0", 282, 588, 220, 22)
+			return stringsFooterLbl
+		}(),
+		button(mainWin, "Copy", 760, 584, 90, 30, idCopyString, "secondary"),
+		button(mainWin, "Send to AOB", 862, 584, 130, 30, idSendAOB, "secondary"),
+		label(mainWin, "View all strings  ›", 1000, 588, 70, 22, fontSmall, colAccent, brushPanel),
+	)
 
 	// Status bar: autosave, checkpoint, undo depth, scope line.
 	statusLabel = label(mainWin, app.StatusLine(), 18, 916, 900, 26, fontSmall, colMuted, brushBg)
