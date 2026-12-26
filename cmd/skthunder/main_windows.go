@@ -753,6 +753,7 @@ func startParsePath(path string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	parseCancel = cancel
 	parseProg, parseDone = thunder.InspectAsync(ctx, path)
+	disasmLoadingState(filepath.Base(path))
 	setText(readyLabel, "v1.3   ●  Parse ho raha hai... (Cancel: dobara Inspect)")
 }
 
@@ -893,6 +894,7 @@ func pollParse() {
 		if res.Err != nil {
 			// Error panel: app zinda rehti hai, dummy/empty state wahi.
 			setText(readyLabel, "v1.3   ●  Parse error — file kharab/truncated lagti hai")
+			disasmErrorState(filepath.Base(flagFile), res.Err.Error())
 			msgBox(mainWin, "Inspector — parse error", "Ye file parse nahi hui, app band nahi hogi.\n\n"+res.Err.Error())
 			return
 		}

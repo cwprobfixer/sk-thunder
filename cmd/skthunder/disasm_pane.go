@@ -159,9 +159,38 @@ func colorizeDisasm() {
 	}
 }
 
+func disasmEmptyState() {
+	setText(disasmBox, "Koi file nahi khuli.\r\n\r\nDisasm pane file ke bytes dikhata hai, 16 per line, offset aur ASCII ke sath.\r\n\r\n1. Inspector me PE file kholo dabao.\r\n2. File chun lo, phir yahan wapas aao.\r\n3. AOB box me pattern likho, masalan 48 8B ?? ?? - live search chalti hai.")
+	setText(countLbl, "Showing 0 of 0")
+	setText(xrefLbl, "Xrefs: -")
+	if prevBtn != 0 {
+		procEnableWindow.Call(prevBtn, 0)
+	}
+	if nextBtn != 0 {
+		procEnableWindow.Call(nextBtn, 0)
+	}
+}
+
+func disasmLoadingState(name string) {
+	setText(disasmBox, name+" parh raha hun...\r\n\r\nBytes load hone ke baad grid khud bhar jayegi.")
+	setText(countLbl, "Showing 0 of 0")
+	if prevBtn != 0 {
+		procEnableWindow.Call(prevBtn, 0)
+	}
+	if nextBtn != 0 {
+		procEnableWindow.Call(nextBtn, 0)
+	}
+}
+
+func disasmErrorState(name, msg string) {
+	setText(disasmBox, name+" parse nahi hui.\r\n\r\n"+msg+"\r\n\r\nKya karein:\r\n - file truncated lagti hai, dobara export karo\r\n - Inspector me doosri file kholo\r\n - phir Disasm par wapas aao")
+	setText(countLbl, "Showing 0 of 0")
+	setText(xrefLbl, "Xrefs: -")
+}
+
 func renderDisasm() {
 	if parsed == nil {
-		setText(disasmBox, "Koi file nahi - Inspector me PE file kholo, phir wapas aao")
+		disasmEmptyState()
 		setText(countLbl, "Showing 0 of 0")
 		setText(xrefLbl, "Xrefs: —")
 		return
