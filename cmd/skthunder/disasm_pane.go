@@ -28,6 +28,7 @@ var (
 	nextBtn       uintptr
 	jumpBox       uintptr
 	logLines     []string
+	jumpMark     = -1
 )
 
 const idDisasmBox = 604
@@ -111,9 +112,23 @@ func colorizeDisasm() {
 	text := getText(disasmBox)
 	lines := strings.Split(text, "\r\n")
 	pos := 0
-	for _, ln := range lines {
+	for idx, ln := range lines {
 		n := len(ln)
 		if n > 90 {
+			rowOff := disasmOffset + idx*thunder.RowBytes
+			hitRow := false
+			for _, h := range disasmHits {
+				if h >= rowOff && h < rowOff+thunder.RowBytes {
+					hitRow = true
+					break
+				}
+			}
+			if hitRow {
+				setCharBack(disasmBox, pos, pos+n, rgb(20, 48, 64))
+			}
+			if jumpMark >= 0 && jumpMark == rowOff {
+				setCharBack(disasmBox, pos, pos+n, rgb(30, 70, 90))
+			}
 			seg := func(a, b int, col uintptr) {
 				if a < 0 {
 					a = 0
@@ -224,6 +239,7 @@ func disasmPage(dir int) {
 		next = ((len(parsed.Data)-1)/step)*step
 	}
 	disasmOffset = next
+	jumpMark = -1
 	disasmSel = -1
 	renderDisasm()
 }
@@ -404,6 +420,7 @@ func jumpTo() {
 		return
 	}
 	disasmOffset = int(v) &^ 15
+	jumpMark = disasmOffset
 	disasmSel = -1
 	renderDisasm()
 }

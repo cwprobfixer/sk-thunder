@@ -212,6 +212,18 @@ type charFormat2 struct {
 }
 
 const cfmColor = 0x40000000
+const cfmBackColor = 0x04000000
+
+func setCharBack(hw uintptr, from, to int, col uintptr) {
+	if hw == 0 || to <= from {
+		return
+	}
+	cr := charRange{cpMin: int32(from), cpMax: int32(to)}
+	procSendMessageW.Call(hw, 0x0437, 0, uintptr(unsafe.Pointer(&cr)))
+	cf := charFormat2{cbSize: uint32(unsafe.Sizeof(charFormat2{})), dwMask: cfmBackColor, crBackColor: uint32(col)}
+	procSendMessageW.Call(hw, 0x0444, 1, uintptr(unsafe.Pointer(&cf)))
+}
+
 
 func setCharColor(hw uintptr, from, to int, col uintptr) {
 	if hw == 0 || to <= from {
