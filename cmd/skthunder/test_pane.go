@@ -30,7 +30,7 @@ const (
     idCancelTests = 653
     idTestDir     = 654
     idTestBase    = 540
-    testRowCount  = 14
+    testRowCount  = 20
 )
 
 func buildTestPane(parent uintptr) {
@@ -51,12 +51,12 @@ func buildTestPane(parent uintptr) {
         mutedLabel(parent, "TIME", 900, 262, 80, 20),
     )
     for i := 0; i < testRowCount; i++ {
-        hw := button(parent, "", 282, 286+i*24, 778, 22, idTestBase+i, "row")
+        hw := button(parent, "", 282, 286+i*22, 778, 20, idTestBase+i, "row")
         procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
         testRows = append(testRows, hw)
         testGroup = append(testGroup, hw)
     }
-    testOutBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 632, 778, 128, 0, fontSmall)
+    testOutBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly, 282, 736, 778, 90, 0, fontSmall)
     testGroup = append(testGroup, testOutBox)
     applyTestRows(nil, "")
 }
@@ -125,7 +125,7 @@ func pollTest() {
     case o := <-testDone:
         testDone = nil
         testRunning = false
-        applyTestRows(o.results, o.summary)
+        applyTestRows(o.results, o.summary); if len(o.results) > testRowCount { setText(testSumLbl, o.summary+"  +"+fmt.Sprint(len(o.results)-testRowCount)+" more") }
         if o.err != nil {
             setText(testSumLbl, o.summary+"  -  "+o.err.Error())
         }

@@ -508,6 +508,8 @@ func subtitleText(pane string) string {
 		return "Project build - Local only - No cloud"
 	case "Inspector":
 		return "PE Inspector  •  Static analysis  •  No execution"
+	case "Test Deck":
+		return "Test Deck  •  go test -json  •  local only"
 	case "Disasm":
 		if parseMode && parsed != nil {
 			return "Loaded: " + filepath.Base(parsed.Path)
@@ -645,8 +647,6 @@ func onCommand(id int) {
 		}
 	case id == idPrimaryBtn:
 		switch currentPane {
-		case "Test Deck":
-			startTests()
 		case "Inspector":
 			if parseMode {
 				if parseDone != nil && parseCancel != nil {
