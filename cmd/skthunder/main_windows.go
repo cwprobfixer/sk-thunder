@@ -1564,12 +1564,12 @@ func() uintptr {
 
 	buildDisasmPane(mainWin)
 	buildBuildPane(mainWin)
-	buildTestPane(mainWin)
-	buildReportPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
 	otherGroup = []uintptr{panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), otherTitle, otherBox}
+	buildTestPane(mainWin)
+	buildReportPane(mainWin)
 	stringsGroup = append(stringsGroup,
 		panelLabel(mainWin, "", 262, 126, 818, 720, fontMain),
 		panelLabel(mainWin, "Strings", 282, 140, 100, 26, fontMain),
