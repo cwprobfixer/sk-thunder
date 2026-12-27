@@ -2,6 +2,7 @@
     [string]$Patch = "",
     [string]$Msg = "",
     [switch]$Launch,
+    [switch]$NoQa,
     [switch]$Suite
 )
 $ErrorActionPreference = "Continue"
@@ -60,6 +61,11 @@ if ($fail) {
 } else {
     "RUN OK"
     if ($Suite) {
+    if (-not $NoQa) {
+        "QA chalu..."
+        powershell -ExecutionPolicy Bypass -File .\scripts\qa.ps1
+        if ($LASTEXITCODE -ne 0) { "QA FAIL"; & powershell -ExecutionPolicy Bypass -File .\scripts\collect.ps1 -Note "qa fail" }
+    }
         powershell -ExecutionPolicy Bypass -File .\scripts\suite.ps1
         if ($LASTEXITCODE -ne 0) { "SUITE FAIL"; & powershell -ExecutionPolicy Bypass -File .\scripts\collect.ps1 -Note "suite fail" }
     }
