@@ -48,6 +48,22 @@ function FindTxt($cls, $re) {
     return 0
 }
 function Visible { return @([Q32]::Children($mainH) | Where-Object { [Q32]::IsWindowVisible($_) }) }
+function Dump-UI($tag) {
+    W ("--- DUMP " + $tag + " ---")
+    $n = 0
+    foreach ($h in (Visible)) {
+        if ($n -ge 250) { W "  (250 se zyada, baaki chhode)"; break }
+        $n++
+        $r = New-Object Q33+RECT
+        if (-not [Q33]::GetWindowRect($h, [ref]$r)) { continue }
+        $pt = New-Object Q33+POINT
+        $pt.X = $r.L; $pt.Y = $r.T
+        [void][Q33]::ScreenToClient($mainH, [ref]$pt)
+        $tx = [Q32]::Text($h) -replace "\r?\n", " / "
+        if ($tx.Length -gt 110) { $tx = $tx.Substring(0,110) + "~" }
+        W ("  " + $h + " " + [Q32]::Cls($h) + " @" + $pt.X + "," + $pt.Y + " " + ($r.R - $r.L) + "x" + ($r.B - $r.T) + " :: " + $tx)
+    }
+}
 function AllTxt { ($(Visible) | ForEach-Object { [Q32]::Text($_) }) -join "`n" }
 function Nav($id) { [void][Q32]::PostMessage($mainH, 0x0111, [IntPtr]$id, [IntPtr]::Zero); Start-Sleep -Milliseconds 500 }
 function Pane($id, $name, $must) {
@@ -57,6 +73,7 @@ function Pane($id, $name, $must) {
     Chk ("pane " + $name + " khula") (($t -match [regex]::Escape($name)) -and ($vis.Count -ge 5)) ("vis=" + $vis.Count)
     Chk ("pane " + $name + " marker") ($t -match $must) $must
     Chk ("pane " + $name + " mojibake") ($t -notmatch 'â|Â|Ã') ""
+    Dump-UI $name
 }
 
 W "===== BUILD ====="
@@ -73,6 +90,7 @@ $proc = Get-Process SK-Thunder -ErrorAction SilentlyContinue | Where-Object { $_
 if (-not $proc) { W "app nahi chal rahi"; W ("NATEEJA: PASS=" + $script:pc + "  FAIL=" + $script:fc); exit 1 }
 $mainH = $proc.MainWindowHandle
 Chk "app launch" ($mainH -ne 0) ("hwnd=" + $mainH)
+Dump-UI "startup"
 
 W ""
 W "===== PANES ====="
@@ -153,6 +171,31 @@ if ($prev) {
 }
 
 W ""
+W ""
+W "===== VAULT ====="
+$tf = Join-Path (Get-Location) "logs\qa-target.txt"
+Set-Content $tf -Value "qa target" -Encoding UTF8
+Nav 206
+$vp = [Q32]::GetDlgItem($mainH, 658)
+Chk "vault path box" ($vp -ne 0) ""
+[Q32]::SetText($vp, $tf)
+[void][Q32]::PostMessage($mainH, 0x0111, [IntPtr]660, [IntPtr]::Zero)
+Start-Sleep 1
+$vl = FindTxt "RICHEDIT50W" "Vault tayyar"
+Chk "vault log" ($vl -ne 0) ""
+if ($vl) {
+    $vt = [Q32]::Text($vl)
+    Chk "checkpoint OK" ($vt -match "\[OK\]") ""
+    [void][Q32]::PostMessage($mainH, 0x0111, [IntPtr]662, [IntPtr]::Zero)
+    Start-Sleep 1
+    $vt = [Q32]::Text($vl)
+    Chk "undo OK" ($vt -match "Undo ho gaya") ""
+    [void][Q32]::PostMessage($mainH, 0x0111, [IntPtr]663, [IntPtr]::Zero)
+    Start-Sleep 1
+    $vt = [Q32]::Text($vl)
+    Chk "stx export OK" ($vt -match "\.stx") ""
+    Chk "vault me FAIL nahi" ($vt -notmatch "\[FAIL\]") (($vt -split "`r?`n" | Select-String "FAIL") -join " ")
+}
 W "===== BOUNDS ====="
 $wr = New-Object Q33+RECT
 [void][Q33]::GetClientRect($mainH, [ref]$wr)

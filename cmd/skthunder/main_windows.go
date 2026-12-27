@@ -1,4 +1,4 @@
-﻿//go:build windows
+//go:build windows
 
 // SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
@@ -463,6 +463,14 @@ var (
 	riskFooterLbl    uintptr
 	fileTitleLbl     uintptr
 	filePathLbl      uintptr
+	fileSizeLbl      uintptr
+	fileArchLbl      uintptr
+	fileSubLbl       uintptr
+	fileShaLbl       uintptr
+	fileEntryLbl     uintptr
+	fileBaseLbl      uintptr
+	fileSecsLbl      uintptr
+	fileImpsLbl      uintptr
 	importsLbl       uintptr
 	parseCancel      context.CancelFunc
 	parseDone        <-chan thunder.InspectResult
@@ -894,12 +902,32 @@ func compilerIcon(c string) string {
 	return "?"
 }
 
+func countImports(info *thunder.PEInfo) int {
+	n := 0
+	for _, f := range info.Imports {
+		n += len(f)
+	}
+	return n
+}
+
 func applyParsed(info *thunder.PEInfo) {
 	parsed = info
 	loaded = true
 	parsedStrings = info.Strings
 	setText(fileTitleLbl, filepath.Base(info.Path)+"   "+map[bool]string{true: "PE32+", false: "PE32"}[info.Is64]+"   "+info.Compiler)
 	setText(filePathLbl, info.Path)
+	setText(fileSizeLbl, humanSize(info.Size))
+	setText(fileArchLbl, map[bool]string{true: "x64", false: "x86"}[info.Is64])
+	sub := "GUI"
+	if info.Subsystem == 3 {
+		sub = "Console"
+	}
+	setText(fileSubLbl, sub)
+	setText(fileShaLbl, "#  SHA-256  "+info.SHA256)
+	setText(fileEntryLbl, fmt.Sprintf("Entry point  0x%08X", info.EntryRVA))
+	setText(fileBaseLbl, fmt.Sprintf("Image base  0x%X", info.ImageBase))
+	setText(fileSecsLbl, fmt.Sprintf("%d sections    %s", len(info.Sections), humanSize(info.Size)))
+	setText(fileImpsLbl, fmt.Sprintf("%d DLLs    %d functions", len(info.Imports), countImports(info)))
 	setText(compIconLbl, compilerIcon(info.Compiler))
 	setText(compNameLbl, info.Compiler)
 	setText(compVerLbl, "")
@@ -1003,6 +1031,9 @@ func applyStringRows(list []thunder.FoundString) {
 		}
 	}
 	cnt := commaNum(len(list)) + " found"
+	if parsed != nil && parsed.StringsTotal > len(list) && strings.TrimSpace(getText(edFilterS)) == "" {
+		cnt = commaNum(parsed.StringsTotal) + " found"
+	}
 	setText(inspStrCountLbl, cnt)
 	setText(stringsCountLbl, cnt)
 	n := len(list)
@@ -1446,16 +1477,16 @@ func main() {
 			filePathLbl = mutedLabel(mainWin, `C:\Users\SK\Projects\sample-app\build\release\sample-app.exe`, 350, 170, 520, 22)
 			return filePathLbl
 		}(),
-		mutedLabel(mainWin, "Size", 820, 140, 70, 20), panelLabel(mainWin, "8.42 MB", 820, 162, 90, 22, fontMain),
-		mutedLabel(mainWin, "Arch", 916, 140, 60, 20), panelLabel(mainWin, "x64", 916, 162, 60, 22, fontMain),
-		mutedLabel(mainWin, "Subsystem", 982, 140, 90, 20), panelLabel(mainWin, "Console", 982, 162, 90, 22, fontMain),
-		mutedLabel(mainWin, "#  SHA-256  a3f7c91e  4b2d8e06  71c0a9f3  9d4e52b1  6f08c2a7  e1b3945d", 282, 206, 560, 22),
-		mutedLabel(mainWin, "Entry point  0x00012A40", 860, 206, 190, 22),
-		mutedLabel(mainWin, "Image base  0x140000000", 860, 224, 200, 22),
+		mutedLabel(mainWin, "Size", 820, 140, 70, 20), func() uintptr { fileSizeLbl = panelLabel(mainWin, "", 820, 162, 90, 22, fontMain); return fileSizeLbl }(),
+		mutedLabel(mainWin, "Arch", 916, 140, 60, 20), func() uintptr { fileArchLbl = panelLabel(mainWin, "", 916, 162, 60, 22, fontMain); return fileArchLbl }(),
+		mutedLabel(mainWin, "Subsystem", 982, 140, 90, 20), func() uintptr { fileSubLbl = panelLabel(mainWin, "", 982, 162, 90, 22, fontMain); return fileSubLbl }(),
+		func() uintptr { fileShaLbl = mutedLabel(mainWin, "", 282, 206, 560, 22); return fileShaLbl }(),
+		func() uintptr { fileEntryLbl = mutedLabel(mainWin, "", 860, 206, 190, 22); return fileEntryLbl }(),
+		func() uintptr { fileBaseLbl = mutedLabel(mainWin, "", 860, 224, 200, 22); return fileBaseLbl }(),
 		// Sections table: raw aur virtual size alag columns, har row entropy bar.
 		panelLabel(mainWin, "", 262, 256, 818, 150, fontMain),
 		panelLabel(mainWin, "Sections", 282, 266, 160, 26, fontMain),
-		mutedLabel(mainWin, "3 sections  •  8.42 MB", 900, 268, 160, 22),
+		func() uintptr { fileSecsLbl = mutedLabel(mainWin, "", 900, 268, 160, 22); return fileSecsLbl }(),
 		mutedLabel(mainWin, "NAME", 282, 298, 110, 20),
 		mutedLabel(mainWin, "VIRTUAL SIZE", 430, 298, 110, 20),
 		mutedLabel(mainWin, "RAW SIZE", 552, 298, 90, 20),
@@ -1473,7 +1504,7 @@ func main() {
 		// Imports grouped by DLL.
 		panelLabel(mainWin, "", 262, 418, 818, 196, fontMain),
 		panelLabel(mainWin, "Imports", 282, 428, 140, 26, fontMain),
-		mutedLabel(mainWin, "4 DLLs  •  87 functions", 900, 430, 160, 22),
+		func() uintptr { fileImpsLbl = mutedLabel(mainWin, "", 900, 430, 160, 22); return fileImpsLbl }(),
 		panelLabel(mainWin, "▾   KERNEL32.dll", 282, 462, 260, 24, fontMain),
 		mutedLabel(mainWin, "32 functions", 950, 462, 110, 22),
 		mutedLabel(mainWin, "CreateFileW        ReadFile           WriteFile          CloseHandle", 330, 490, 650, 22),
