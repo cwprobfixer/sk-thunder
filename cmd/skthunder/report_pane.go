@@ -49,7 +49,7 @@ func exportReport() {
     if len(lines) > 1 {
         md := strings.TrimSpace(lines[1])
         if body, rerr := os.ReadFile(md); rerr == nil {
-            setText(reportBox, string(body))
+            setText(reportBox, strings.ReplaceAll(string(body), "\n", "\r\n"))
         }
     }
 }

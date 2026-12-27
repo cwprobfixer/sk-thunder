@@ -1,4 +1,4 @@
-package thunder
+﻿package thunder
 
 // P2 parsing (feature flag -parse, default off): Inspector asli file parhta
 // hai, sirf file parsing, koi process attach nahi. Parser pure Go hai,

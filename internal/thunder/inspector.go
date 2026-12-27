@@ -1,4 +1,4 @@
-package thunder
+﻿package thunder
 
 // P1 Inspector gehraai (v1.1): sab file parsing, koi process attach nahi.
 // Bara file worker thread par chunk me parha jata hai, progress asal bytes se
@@ -38,7 +38,7 @@ func entropyBar(e float64) string {
 	if filled < 0 {
 		filled = 0
 	}
-	return "[" + strings.Repeat("█", filled) + strings.Repeat("░", 16-filled) + "]"
+	return "[" + strings.Repeat("█", filled) + strings.Repeat("â–‘", 16-filled) + "]"
 }
 
 var packerSigns = []struct{ name, sign string }{
@@ -240,7 +240,7 @@ func CheckUpdateManifest(manifestPath string) (string, error) {
 	if m.Version == Version {
 		return fmt.Sprintf("Tum pehle se v%s par ho. Checksum theek hai, update ki zaroorat nahi.", Version), nil
 	}
-	return fmt.Sprintf("Update tayyar hai: v%s -> v%s\nSetup: %s\nSHA256 verify ho gaya ✔\nNotes: %s\n\nInstall khud nahi hoga. Confirm karo to Setup chalao, custom aur packs mehfooz rahenge.",
+	return fmt.Sprintf("Update tayyar hai: v%s -> v%s\nSetup: %s\nSHA256 verify ho gaya ✓\nNotes: %s\n\nInstall khud nahi hoga. Confirm karo to Setup chalao, custom aur packs mehfooz rahenge.",
 		Version, m.Version, setupPath, m.Notes), nil
 }
 
