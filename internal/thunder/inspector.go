@@ -38,7 +38,7 @@ func entropyBar(e float64) string {
 	if filled < 0 {
 		filled = 0
 	}
-	return "[" + strings.Repeat("█", filled) + strings.Repeat("â–‘", 16-filled) + "]"
+	return "[" + strings.Repeat("\u2588", filled) + strings.Repeat("\u2591", 16-filled) + "]"
 }
 
 var packerSigns = []struct{ name, sign string }{
