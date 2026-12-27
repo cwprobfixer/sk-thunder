@@ -671,7 +671,17 @@ func (i *PEInfo) String() string {
 	fmt.Fprintf(&b, "Signature: %s\nOverlay: %d bytes  TLS: %v callbacks=%v  CLR/.NET: %v  Debug/PDB: %v\n", i.SignatureState, i.OverlaySize, i.HasTLS, i.TLSCallbacks, i.HasCLR, i.HasDebug)
 	b.WriteString("Sections (entropy bar 0-8):\n")
 	for _, s := range i.Sections {
-		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d virt=%-8d entropy=%.2f %s exec=%v write=%v\n", s.Name, s.VirtualAddr, s.RawSz, s.VirtualSz, s.Entropy, s.EntropyBar, s.Executable, s.Writable)
+		fl := "-"
+		if s.Executable || s.Writable {
+			fl = ""
+			if s.Executable {
+				fl += "E"
+			}
+			if s.Writable {
+				fl += "W"
+			}
+		}
+		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d entropy=%.2f %s %s\n", s.Name, s.VirtualAddr, s.RawSz, s.Entropy, s.EntropyBar, fl)
 	}
 	b.WriteString("Imports:\n")
 	dlls := make([]string, 0, len(i.Imports))
