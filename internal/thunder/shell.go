@@ -95,7 +95,7 @@ func EntropyBarText(entropy float64) string {
 	if filled > 18 {
 		filled = 18
 	}
-	return strings.Repeat("█", filled) + strings.Repeat("░", 18-filled)
+	return strings.Repeat("\u2588", filled) + strings.Repeat("\u2591", 18-filled)
 }
 
 // StringToAOB dummy string ko AOB pattern me badalta hai (pehle 8 bytes).

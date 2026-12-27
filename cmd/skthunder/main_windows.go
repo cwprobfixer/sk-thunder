@@ -910,6 +910,26 @@ func countImports(info *thunder.PEInfo) int {
 	return n
 }
 
+const maxSectionRows = 6
+
+func ensureSectionRows(n int) {
+	if n > maxSectionRows {
+		n = maxSectionRows
+	}
+	added := []uintptr{}
+	for len(sectionRows) < n {
+		i := len(sectionRows)
+		nw := button(mainWin, "", 282, 322+i*15, 778, 14, idSectionBase+i, "row")
+		procSendMessageW.Call(nw, wmSetFont, fontMono, 1)
+		sectionRows = append(sectionRows, nw)
+		dummyGroup = append(dummyGroup, nw)
+		added = append(added, nw)
+	}
+	if len(added) > 0 && parseMode {
+		showGroup(added, true)
+	}
+}
+
 func applyParsed(info *thunder.PEInfo) {
 	parsed = info
 	loaded = true
@@ -926,7 +946,11 @@ func applyParsed(info *thunder.PEInfo) {
 	setText(fileShaLbl, "#  SHA-256  "+info.SHA256)
 	setText(fileEntryLbl, fmt.Sprintf("Entry point  0x%08X", info.EntryRVA))
 	setText(fileBaseLbl, fmt.Sprintf("Image base  0x%X", info.ImageBase))
-	setText(fileSecsLbl, fmt.Sprintf("%d sections    %s", len(info.Sections), humanSize(info.Size)))
+	secs := fmt.Sprintf("%d sections    %s", len(info.Sections), humanSize(info.Size))
+	if len(info.Sections) > maxSectionRows {
+		secs = fmt.Sprintf("%d sections  (%d shown)    %s", len(info.Sections), maxSectionRows, humanSize(info.Size))
+	}
+	setText(fileSecsLbl, secs)
 	setText(fileImpsLbl, fmt.Sprintf("%d DLLs    %d functions", len(info.Imports), countImports(info)))
 	setText(compIconLbl, compilerIcon(info.Compiler))
 	setText(compNameLbl, info.Compiler)
@@ -936,6 +960,7 @@ func applyParsed(info *thunder.PEInfo) {
 	} else {
 		setText(compConfLbl, "85%")
 	}
+	ensureSectionRows(len(info.Sections))
 	for i, hw := range sectionRows {
 		if i < len(info.Sections) {
 			sec := info.Sections[i]
@@ -1493,12 +1518,13 @@ func main() {
 		mutedLabel(mainWin, "ENTROPY", 652, 298, 180, 20),
 		mutedLabel(mainWin, "CHARACTERISTICS", 858, 298, 200, 20),
 	)
+	ensureSectionRows(len(thunder.DummySections))
 	for i, s := range thunder.DummySections {
+		if i >= len(sectionRows) {
+			break
+		}
 		row := fmt.Sprintf("%-10s %-13s %-10s %s %.2f   %s", s.Name, s.VirtualSize, s.RawSize, thunder.EntropyBarText(s.Entropy), s.Entropy, s.Characteristics)
-		hw := button(mainWin, row, 282, 322+i*26, 778, 24, idSectionBase+i, "row")
-		procSendMessageW.Call(hw, wmSetFont, fontMono, 1)
-		sectionRows = append(sectionRows, hw)
-		dummyGroup = append(dummyGroup, hw)
+		setText(sectionRows[i], row)
 	}
 	dummyGroup = append(dummyGroup,
 		// Imports grouped by DLL.
