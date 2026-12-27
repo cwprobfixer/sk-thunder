@@ -1,4 +1,4 @@
-﻿package thunder
+package thunder
 
 import (
 	"crypto/sha256"

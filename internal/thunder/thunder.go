@@ -1,4 +1,4 @@
-﻿// Package thunder — SK Thunder by Sajid Khan v1.3 core.
+// Package thunder — SK Thunder by Sajid Khan v1.3 core.
 //
 // Scope line (sab se ahem): ye workbench sirf Sajid ki APNI binaries aur
 // projects parhne, build karne, chala kar test karne aur report nikalne ke

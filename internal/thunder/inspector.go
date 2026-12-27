@@ -1,4 +1,4 @@
-﻿package thunder
+package thunder
 
 // P1 Inspector gehraai (v1.1): sab file parsing, koi process attach nahi.
 // Bara file worker thread par chunk me parha jata hai, progress asal bytes se

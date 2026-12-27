@@ -1,4 +1,4 @@
-﻿package thunder
+package thunder
 
 import (
 	"fmt"
@@ -183,9 +183,9 @@ func AOBHits(data []byte, pattern string) ([]int, error) {
 	for _, p := range parts {
 		if p == "??" || p == "?" {
 			pat = append(pat, pb{wild: true})
-		continue
-	}
-	p = strings.TrimPrefix(strings.TrimPrefix(p, "0x"), "0X")
+			continue
+		}
+		p = strings.TrimPrefix(strings.TrimPrefix(p, "0x"), "0X")
 		v, err := strconv.ParseUint(p, 16, 8)
 		if err != nil {
 			return nil, fmt.Errorf("byte %d pe ghalat token: %s", len(pat)+1, p)

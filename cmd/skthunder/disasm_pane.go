@@ -1,4 +1,4 @@
-﻿//go:build windows
+//go:build windows
 
 package main
 
@@ -19,14 +19,14 @@ var (
 	resPanel     uintptr
 	resBox       uintptr
 	logBox       uintptr
-	explainBox uintptr
+	explainBox   uintptr
 	lastPat      string
 	lastErr      string
 	disasmSel    int
-	hitIdx        int
-	prevBtn       uintptr
-	nextBtn       uintptr
-	jumpBox       uintptr
+	hitIdx       int
+	prevBtn      uintptr
+	nextBtn      uintptr
+	jumpBox      uintptr
 	logLines     []string
 	mapBox       uintptr
 	jumpMark     = -1
@@ -254,9 +254,9 @@ func renderDisasm() {
 	}
 	if readyLabel != 0 {
 		setText(readyLabel, disasmStatusText())
-	if explainBox != 0 {
-		setText(explainBox, explainText())
-	}
+		if explainBox != 0 {
+			setText(explainBox, explainText())
+		}
 	}
 }
 
@@ -285,7 +285,7 @@ func disasmPage(dir int) {
 		next = 0
 	}
 	if next > len(parsed.Data) {
-		next = ((len(parsed.Data)-1)/step)*step
+		next = ((len(parsed.Data) - 1) / step) * step
 	}
 	disasmOffset = next
 	jumpMark = -1
@@ -552,4 +552,3 @@ func confidence(data []byte, from, to int) []string {
 	}
 	return out
 }
-
