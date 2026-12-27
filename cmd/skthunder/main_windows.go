@@ -522,7 +522,11 @@ func subtitleText(pane string) string {
 		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
 	case "Settings":
 		return "Settings  •  Feature flags  •  Local only"
+	case "Report":
+		return "Report  •  Markdown + JSON + zip  •  Local only"
 	default:
+	case "Report":
+		return "Report  •  Markdown + JSON + zip  •  Local only"
 		return pane + "  •  Dummy data  •  P1 UI shell"
 	}
 }
@@ -557,6 +561,10 @@ func setPane(pane string) {
 	showGroup(buildGroup, pane == "Build Runner")
 	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck")
 	showGroup(testGroup, pane == "Test Deck")
+	showGroup(reportGroup, pane == "Report")
+	if pane == "Report" && reportTargetBox != 0 && parsed != nil {
+		setText(reportTargetBox, parsed.Path)
+	}
 	if pane == "Test Deck" && testDirBox != 0 {
 		setText(testDirBox, app.WS.ProjectDir)
 	}
@@ -716,7 +724,12 @@ func onCommand(id int) {
 		buildOpenErrorAt()
 	case id == 648:
 	case id == 650:
+		mapJump()
 	case id == 652:
+	case idExportReport:
+		exportReport()
+	case idOpenReports:
+		openReportsFolder()
 		startTests()
 	case id == 653:
 		cancelTests()
@@ -1555,6 +1568,7 @@ func() uintptr {
 	buildDisasmPane(mainWin)
 	buildBuildPane(mainWin)
 	buildTestPane(mainWin)
+	buildReportPane(mainWin)
 	// Baqi panes: wahi layout, dummy table, ek primary header button.
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
