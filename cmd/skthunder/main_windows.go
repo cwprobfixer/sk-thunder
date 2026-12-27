@@ -557,7 +557,7 @@ func setPane(pane string) {
 	showGroup(stringsGroup, pane == "Strings" && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
-	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck")
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck" && pane != "Report")
 	showGroup(testGroup, pane == "Test Deck")
 	showGroup(reportGroup, pane == "Report")
 	if pane == "Report" && reportTargetBox != 0 && parsed != nil {
@@ -654,6 +654,10 @@ func onCommand(id int) {
 	case id == idPrimaryBtn:
 		switch currentPane {
 		case "Inspector":
+		case "Test Deck":
+			startTests()
+		case "Report":
+			exportReport()
 			if parseMode {
 				if parseDone != nil && parseCancel != nil {
 					parseCancel()
