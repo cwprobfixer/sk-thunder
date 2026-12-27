@@ -523,10 +523,8 @@ func subtitleText(pane string) string {
 	case "Settings":
 		return "Settings  •  Feature flags  •  Local only"
 	case "Report":
-		return "Report  •  Markdown + JSON + zip  •  Local only"
+		return "Report  •  Markdown + JSON  •  local only"
 	default:
-	case "Report":
-		return "Report  •  Markdown + JSON + zip  •  Local only"
 		return pane + "  •  Dummy data  •  P1 UI shell"
 	}
 }
@@ -723,22 +721,21 @@ func onCommand(id int) {
 	case id == 647:
 		buildOpenErrorAt()
 	case id == 648:
+		buildShowHistory()
 	case id == 650:
 		mapJump()
 	case id == 652:
-	case idExportReport:
-		exportReport()
-	case idOpenReports:
-		openReportsFolder()
 		startTests()
 	case id == 653:
 		cancelTests()
+	case id == 655:
+		exportReport()
+	case id == 656:
+		openReportsFolder()
 	case id >= idTestBase && id < idTestBase+testRowCount:
 		if id-idTestBase < len(testResults) {
 			setText(testOutBox, testResults[id-idTestBase].Output)
 		}
-		mapJump()
-		buildShowHistory()
 	case id == 641:
 		projectNew()
 	case id == 642:
