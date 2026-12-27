@@ -681,7 +681,13 @@ func (i *PEInfo) String() string {
 				fl += "W"
 			}
 		}
-		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d entropy=%.2f %s %s\n", s.Name, s.VirtualAddr, s.RawSz, s.Entropy, s.EntropyBar, fl)
+		entTxt := fmt.Sprintf("%.2f", s.Entropy)
+		barTxt := s.EntropyBar
+		if s.RawSz == 0 {
+			entTxt = "n/a"
+			barTxt = "[----------------]"
+		}
+		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d entropy=%-4s %s %s\n", s.Name, s.VirtualAddr, s.RawSz, entTxt, barTxt, fl)
 	}
 	b.WriteString("Imports:\n")
 	dlls := make([]string, 0, len(i.Imports))
