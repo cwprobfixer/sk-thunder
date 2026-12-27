@@ -1,4 +1,4 @@
-//go:build windows
+﻿//go:build windows
 
 // SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
@@ -523,6 +523,8 @@ func subtitleText(pane string) string {
 		return "Settings  •  Feature flags  •  Local only"
 	case "Report":
 		return "Report  •  Markdown + JSON  •  local only"
+	case "Vault":
+		return "Vault  •  Checkpoint / Recycle / Undo  •  local only"
 	default:
 		return pane + "  •  Dummy data  •  P1 UI shell"
 	}
@@ -556,7 +558,11 @@ func setPane(pane string) {
 	showGroup(stringsGroup, pane == "Strings" && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
-	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck" && pane != "Report")
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck" && pane != "Report" && pane != "Vault")
+	showGroup(vaultGroup, pane == "Vault")
+	if pane == "Vault" && vaultPath != 0 && parsed != nil {
+		setText(vaultPath, parsed.Path)
+	}
 	showGroup(testGroup, pane == "Test Deck")
 	showGroup(reportGroup, pane == "Report")
 	if pane == "Report" && reportTargetBox != 0 && parsed != nil {
@@ -653,6 +659,8 @@ func onCommand(id int) {
 	case id == idPrimaryBtn:
 		switch currentPane {
 		case "Inspector":
+		case "Vault":
+			vaultCheckpoint()
 		case "Test Deck":
 			startTests()
 		case "Report":
@@ -723,6 +731,16 @@ func onCommand(id int) {
 		openGuide()
 	case id == 647:
 		buildOpenErrorAt()
+	case id == 660:
+		vaultCheckpoint()
+	case id == 661:
+		vaultRecycle()
+	case id == 662:
+		vaultUndo()
+	case id == 663:
+		vaultExport()
+	case id == 664:
+		vaultImport()
 	case id == 648:
 		buildShowHistory()
 	case id == 650:
@@ -1572,6 +1590,7 @@ func main() {
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
 	otherGroup = []uintptr{panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), otherTitle, otherBox}
 	buildTestPane(mainWin)
+	buildVaultPane(mainWin)
 	buildReportPane(mainWin)
 	stringsGroup = append(stringsGroup,
 		panelLabel(mainWin, "", 262, 126, 818, 720, fontMain),
