@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"os"
@@ -32,7 +32,9 @@ func buildReportPane(parent uintptr) {
 		button(parent, "Reports folder", 952, 196, 110, 30, idOpenReports, "secondary"),
 	)
 	reportSumLbl = mutedLabel(parent, "Abhi koi report nahi bani.", 282, 236, 778, 22)
-	reportBox = control(parent, "EDIT", "", wsBorder|esMultiline|esReadOnly|wsVScroll|0x0040, 282, 264, 778, 560, 0, fontSmall)
+	reportBox = control(parent, "RICHEDIT50W", "", wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 264, 778, 560, 0, fontSmall)
+	procSendMessageW.Call(reportBox, 0x0443, 0, colEdit)
+	setCharFormatAll(reportBox, colText)
 	reportGroup = append(reportGroup, reportSumLbl, reportBox)
 	setText(reportBox, "Report me Inspector, build history aur test history jati hai.\nMarkdown + JSON + zip + checksums bante hain, sab Documents\\SK Thunder\\reports me.\n\nExport dabao.")
 }
