@@ -1,4 +1,4 @@
-﻿// Package thunder â€” SK Thunder by Sajid Khan v1.3 core.
+// Package thunder — SK Thunder by Sajid Khan v1.3 core.
 //
 // Scope line (sab se ahem): ye workbench sirf Sajid ki APNI binaries aur
 // projects parhne, build karne, chala kar test karne aur report nikalne ke
@@ -348,7 +348,7 @@ func Inspect(path string) (*PEInfo, error) {
 	return parsePEFile(strings.TrimSpace(path), data)
 }
 
-// parsePE sirf bytes parhta hai â€” koi process attach nahi, file badli nahi jati.
+// parsePE sirf bytes parhta hai — koi process attach nahi, file badli nahi jati.
 func parsePE(path string, data []byte) (*PEInfo, error) {
 	if len(data) < 0x40 || data[0] != 'M' || data[1] != 'Z' {
 		return nil, fmt.Errorf("ye PE file nahi lagti (MZ header nahi mila): %s", path)
@@ -565,9 +565,9 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	// Signature state: certificate table (dir 4) file offset hota hai, RVA nahi.
 	if certOff, certSz := dir(4); certOff != 0 && certSz != 0 {
 		info.CertSize = certSz
-		info.SignatureState = fmt.Sprintf("Signed (certificate table %d bytes, offset 0x%X) â€” chain verify Windows par hoga", certSz, certOff)
+		info.SignatureState = fmt.Sprintf("Signed (certificate table %d bytes, offset 0x%X) — chain verify Windows par hoga", certSz, certOff)
 	} else {
-		info.SignatureState = "Unsigned (certificate table nahi) â€” SmartScreen aa sakta hai"
+		info.SignatureState = "Unsigned (certificate table nahi) — SmartScreen aa sakta hai"
 	}
 	// Overlay: sections ke baad bacha hua data (certificate nikaal kar)
 	var lastEnd int64
@@ -598,7 +598,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 	}
 	for _, s := range info.Sections {
 		if s.Entropy > 7.2 {
-			addRisk("Entropy spike", 20, s.Name+" entropy zyada ("+fmt.Sprintf("%.2f", s.Entropy)+") â€” packed/compressed ho sakta hai")
+			addRisk("Entropy spike", 20, s.Name+" entropy zyada ("+fmt.Sprintf("%.2f", s.Entropy)+") — packed/compressed ho sakta hai")
 		}
 		if s.Executable && s.Writable {
 			addRisk("Section permission", 25, s.Name+" executable+writable hai (RWX)")
@@ -613,7 +613,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 			strings.Join(info.Suspicious, ", "))
 	}
 	if info.CertSize == 0 {
-		addRisk("Signature", 10, "Unsigned hai â€” SmartScreen/AV sawal kar sakta hai")
+		addRisk("Signature", 10, "Unsigned hai — SmartScreen/AV sawal kar sakta hai")
 	}
 	if info.OverlaySize > 65536 {
 		addRisk("Overlay", 10, fmt.Sprintf("Sections ke baad %d bytes overlay data hai", info.OverlaySize))
@@ -628,7 +628,7 @@ func parsePE(path string, data []byte) (*PEInfo, error) {
 		addRisk("Mitigation", 10, "NX (NX_COMPAT) off hai")
 	}
 	if !info.HasDebug {
-		addRisk("Symbols", 5, "Debug/PDB directory nahi â€” symbols nahi milenge")
+		addRisk("Symbols", 5, "Debug/PDB directory nahi — symbols nahi milenge")
 	}
 	// Cap 100, breakdown ka jod total ke barabar (ADR 0002).
 	info.RiskBreakdown, score = CapRiskBreakdown(info.RiskBreakdown, 100)
@@ -671,7 +671,23 @@ func (i *PEInfo) String() string {
 	fmt.Fprintf(&b, "Signature: %s\nOverlay: %d bytes  TLS: %v callbacks=%v  CLR/.NET: %v  Debug/PDB: %v\n", i.SignatureState, i.OverlaySize, i.HasTLS, i.TLSCallbacks, i.HasCLR, i.HasDebug)
 	b.WriteString("Sections (entropy bar 0-8):\n")
 	for _, s := range i.Sections {
-		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d virt=%-8d entropy=%.2f %s exec=%v write=%v\n", s.Name, s.VirtualAddr, s.RawSz, s.VirtualSz, s.Entropy, s.EntropyBar, s.Executable, s.Writable)
+		fl := "-"
+		if s.Executable || s.Writable {
+			fl = ""
+			if s.Executable {
+				fl += "E"
+			}
+			if s.Writable {
+				fl += "W"
+			}
+		}
+		entTxt := fmt.Sprintf("%.2f", s.Entropy)
+		barTxt := s.EntropyBar
+		if s.RawSz == 0 {
+			entTxt = "n/a"
+			barTxt = "[----------------]"
+		}
+		fmt.Fprintf(&b, "  %-10s VA=0x%-6X raw=%-8d entropy=%-4s %s %s\n", s.Name, s.VirtualAddr, s.RawSz, entTxt, barTxt, fl)
 	}
 	b.WriteString("Imports:\n")
 	dlls := make([]string, 0, len(i.Imports))
@@ -693,7 +709,7 @@ func (i *PEInfo) String() string {
 			b.WriteString("  ! " + si + "\n")
 		}
 	}
-	fmt.Fprintf(&b, "Risk score: %d/100 â€” breakdown:\n", i.RiskScore)
+	fmt.Fprintf(&b, "Risk score: %d/100 — breakdown:\n", i.RiskScore)
 	for _, r := range i.RiskBreakdown {
 		fmt.Fprintf(&b, "  [%s +%d] %s\n", r.Category, r.Points, r.Detail)
 	}

@@ -1,97 +1,97 @@
-﻿//go:build windows
+//go:build windows
 
 package main
 
 import (
+	"bufio"
 	"encoding/json"
-	"syscall"
-	"unsafe"
-    "bufio"
-    "fmt"
-    "os"
-    "os/exec"
-    "path/filepath"
-    "strconv"
-    "strings"
-    "time"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"skthunder/internal/thunder"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
 )
 
 const (
-    buildLineCap = 5000
-    createNewGroup = 0x00000200
+	buildLineCap   = 5000
+	createNewGroup = 0x00000200
 	createNoWindow = 0x08000000
 )
 
 var (
-    buildGroup   []uintptr
-	buildProc    *exec.Cmd
-    buildCmd     uintptr
-    buildDir     uintptr
-    buildTO      uintptr
-    buildOut     uintptr
-    buildStrip   uintptr
-	buildTimerLbl uintptr
-	buildErrChip uintptr
-	buildErrs    map[int]thunder.BuildError
-	lastArtifacts string
-    buildState   = "empty"
-    buildLog     []string
-    buildLines   chan string
-    buildDone    chan int
-    buildStartAt time.Time
-    buildTimeout int
-    buildCancel  uintptr
-	history       *thunder.History
+	buildGroup      []uintptr
+	buildProc       *exec.Cmd
+	buildCmd        uintptr
+	buildDir        uintptr
+	buildTO         uintptr
+	buildOut        uintptr
+	buildStrip      uintptr
+	buildTimerLbl   uintptr
+	buildErrChip    uintptr
+	buildErrs       map[int]thunder.BuildError
+	lastArtifacts   string
+	buildState      = "empty"
+	buildLog        []string
+	buildLines      chan string
+	buildDone       chan int
+	buildStartAt    time.Time
+	buildTimeout    int
+	buildCancel     uintptr
+	history         *thunder.History
 	buildStartedCmd string
 	buildStartedDir string
 )
 
 func buildBuildPane(parent uintptr) {
-    var g []uintptr
-    p := panelLabel(parent, "", 262, 126, 1000, 760, fontMain)
-    cmdLbl := panelLabel(parent, "Command", 282, 150, 80, 24, fontMain)
-    buildCmd = edit(parent, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1", 370, 146, 300, 30, 630)
-    dirLbl := panelLabel(parent, "Dir", 946, 150, 40, 24, fontMain)
-    buildDir = edit(parent, ".", 712, 146, 110, 30, 631)
+	var g []uintptr
+	p := panelLabel(parent, "", 262, 126, 1000, 760, fontMain)
+	cmdLbl := panelLabel(parent, "Command", 282, 150, 80, 24, fontMain)
+	buildCmd = edit(parent, "powershell -ExecutionPolicy Bypass -File .\\scripts\\build.ps1", 370, 146, 300, 30, 630)
+	dirLbl := panelLabel(parent, "Dir", 946, 150, 40, 24, fontMain)
+	buildDir = edit(parent, ".", 712, 146, 110, 30, 631)
 	setText(buildDir, ".")
-    browseBtn := button(parent, "Browse", 830, 146, 60, 30, 632, "secondary")
-    toLbl := panelLabel(parent, "Timeout", 898, 150, 70, 24, fontMain)
-    buildTO = edit(parent, "300", 968, 146, 45, 30, 633)
-    buildCancel = button(parent, "Cancel", 1020, 146, 70, 30, 634, "secondary")
-    buildStrip = panelLabel(parent, "", 282, 186, 980, 26, fontMain)
+	browseBtn := button(parent, "Browse", 830, 146, 60, 30, 632, "secondary")
+	toLbl := panelLabel(parent, "Timeout", 898, 150, 70, 24, fontMain)
+	buildTO = edit(parent, "300", 968, 146, 45, 30, 633)
+	buildCancel = button(parent, "Cancel", 1020, 146, 70, 30, 634, "secondary")
+	buildStrip = panelLabel(parent, "", 282, 186, 980, 26, fontMain)
 	buildTimerLbl = mutedLabel(parent, "", 900, 188, 340, 22)
 	buildErrChip = mutedLabel(parent, "", 1096, 150, 100, 22)
 	openErrBtn := button(parent, "Open", 1200, 146, 60, 30, 647, "secondary")
-    buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 980, 500, 646, fontMono)
+	buildOut = control(parent, "EDIT", "", esMultiline|esReadOnly|wsVScroll|0x80, 282, 218, 980, 500, 646, fontMono)
 	buildOutOldProc, _, _ = procSetWindowLongPtrW.Call(buildOut, ^uintptr(3), buildOutProcCallback)
-    clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
-    copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
-    artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
+	clearBtn := button(parent, "Clear", 282, 730, 90, 30, 635, "secondary")
+	copyBtn := button(parent, "Copy log", 382, 730, 100, 30, 636, "secondary")
+	artBtn := button(parent, "Artifacts", 492, 730, 100, 30, 637, "secondary")
 	saveCfgBtn := button(parent, "Save config", 592, 730, 100, 30, 638, "secondary")
 	loadCfgBtn := button(parent, "Load config", 702, 730, 100, 30, 639, "secondary")
 	saveLogBtn := button(parent, "Save log", 812, 730, 90, 30, 640, "secondary")
 	histBtn := button(parent, "History", 912, 730, 90, 30, 648, "secondary")
-    g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
-        buildCancel, buildErrChip, openErrBtn, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn, histBtn)
-    buildGroup = g
-    buildSetState("empty")
-    procEnableWindow.Call(buildCancel, 0)
+	g = append(g, p, cmdLbl, buildCmd, dirLbl, buildDir, browseBtn, toLbl, buildTO,
+		buildCancel, buildErrChip, openErrBtn, buildTimerLbl, buildStrip, buildOut, clearBtn, copyBtn, artBtn, saveCfgBtn, loadCfgBtn, saveLogBtn, histBtn)
+	buildGroup = g
+	buildSetState("empty")
+	procEnableWindow.Call(buildCancel, 0)
 }
 
 func buildSetState(s string) {
-    buildState = s
-    texts := map[string]string{
-        "empty":     "Koi build nahi chala. Command likho aur Build dabao.",
-        "running":   "Build chal rahi hai...",
-        "pass":      "Pass. Agla qadam: Artifacts dekho ya Test Deck chalao.",
-        "fail":      "Fail. Error line pe click karo, file khul jayegi.",
-        "cancelled": "Cancel ho gaya. Dobara Build dabao.",
-        "timeout":   "Timeout. Timeout barhao ya command chhoti karo.",
-    }
-    if buildStrip != 0 {
-        setText(buildStrip, texts[s])
-    }
+	buildState = s
+	texts := map[string]string{
+		"empty":     "Koi build nahi chala. Command likho aur Build dabao.",
+		"running":   "Build chal rahi hai...",
+		"pass":      "Pass. Agla qadam: Artifacts dekho ya Test Deck chalao.",
+		"fail":      "Fail. Error line pe click karo, file khul jayegi.",
+		"cancelled": "Cancel ho gaya. Dobara Build dabao.",
+		"timeout":   "Timeout. Timeout barhao ya command chhoti karo.",
+	}
+	if buildStrip != 0 {
+		setText(buildStrip, texts[s])
+	}
 }
 
 func cleanErrFile(s string) string {
@@ -125,24 +125,24 @@ func buildAppend(line string) {
 		prefix = "> [!] "
 		setText(buildErrChip, fmt.Sprintf("%d errors", len(buildErrs)))
 	}
-    buildLog = append(buildLog, time.Now().Format("15:04:05")+"  "+prefix+line)
-    if len(buildLog) > buildLineCap {
-        buildLog = buildLog[len(buildLog)-buildLineCap:]
-    }
-    setText(buildOut, strings.Join(buildLog, "\r\n"))
+	buildLog = append(buildLog, time.Now().Format("15:04:05")+"  "+prefix+line)
+	if len(buildLog) > buildLineCap {
+		buildLog = buildLog[len(buildLog)-buildLineCap:]
+	}
+	setText(buildOut, strings.Join(buildLog, "\r\n"))
 }
 
 func buildKill(reason string) {
-    if buildProc != nil && buildProc.Process != nil {
-        _ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(buildProc.Process.Pid)).Run()
-    }
-    buildSetState(reason)
+	if buildProc != nil && buildProc.Process != nil {
+		_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(buildProc.Process.Pid)).Run()
+	}
+	buildSetState(reason)
 	buttonKind[primaryBtn] = "primary"
 	setText(primaryBtn, primaryText("Build Runner"))
 	setText(buildTimerLbl, "")
-    procEnableWindow.Call(primaryBtn, 1)
-    procEnableWindow.Call(buildCancel, 0)
-    buildAppend("[warn] build " + reason)
+	procEnableWindow.Call(primaryBtn, 1)
+	procEnableWindow.Call(buildCancel, 0)
+	buildAppend("[warn] build " + reason)
 	buildRecord(reason, -1, 0)
 }
 
@@ -187,143 +187,143 @@ func buildShowHistory() {
 }
 
 func buildFinish(code int) {
-    if code == 0 {
-        buildSetState("pass")
-	dir := filepath.Join("artifacts", time.Now().Format("20060102-150405"))
-	arts, aerr := thunder.CopyArtifacts([]string{"dist", "out"}, dir, buildStartAt)
-	if aerr != nil {
-		buildAppend("[warn] artifacts: " + aerr.Error())
-	}
-	if len(arts) > 0 {
-		for _, a := range arts {
-			buildAppend("[art] " + a.String())
+	if code == 0 {
+		buildSetState("pass")
+		dir := filepath.Join("artifacts", time.Now().Format("20060102-150405"))
+		arts, aerr := thunder.CopyArtifacts([]string{"dist", "out"}, dir, buildStartAt)
+		if aerr != nil {
+			buildAppend("[warn] artifacts: " + aerr.Error())
 		}
-		buildAppend(fmt.Sprintf("[art] %d file copy + sha256 verify -> %s", len(arts), dir))
-		lastArtifacts = dir
-	} else if aerr == nil {
-		buildAppend("[art] koi naya artifact nahi mila")
+		if len(arts) > 0 {
+			for _, a := range arts {
+				buildAppend("[art] " + a.String())
+			}
+			buildAppend(fmt.Sprintf("[art] %d file copy + sha256 verify -> %s", len(arts), dir))
+			lastArtifacts = dir
+		} else if aerr == nil {
+			buildAppend("[art] koi naya artifact nahi mila")
+		}
+		buttonKind[primaryBtn] = "primary"
+		setText(primaryBtn, primaryText("Build Runner"))
+		setText(buildTimerLbl, "")
+		buildAppend("[done] exit code 0")
+		buildRecord("pass", 0, len(arts))
+	} else {
+		buildSetState("fail")
+		buildAppend(fmt.Sprintf("[done] exit code %d", code))
+		buildRecord("fail", code, 0)
 	}
 	buttonKind[primaryBtn] = "primary"
 	setText(primaryBtn, primaryText("Build Runner"))
 	setText(buildTimerLbl, "")
-        buildAppend("[done] exit code 0")
-	buildRecord("pass", 0, len(arts))
-    } else {
-        buildSetState("fail")
-        buildAppend(fmt.Sprintf("[done] exit code %d", code))
-		buildRecord("fail", code, 0)
-    }
-	buttonKind[primaryBtn] = "primary"
-	setText(primaryBtn, primaryText("Build Runner"))
-	setText(buildTimerLbl, "")
-    procEnableWindow.Call(primaryBtn, 1)
-    procEnableWindow.Call(buildCancel, 0)
+	procEnableWindow.Call(primaryBtn, 1)
+	procEnableWindow.Call(buildCancel, 0)
 }
 
 func buildStart() {
-    if buildState == "running" {
-        return
-    }
-    cmdline := strings.TrimSpace(getText(buildCmd))
-    if cmdline == "" {
-        buildSetState("empty")
-        buildAppend("Command khali hai.")
-        return
-    }
-    dir := strings.TrimSpace(getText(buildDir))
-    if dir == "" {
-        dir = "."
-    }
-    to, err := strconv.Atoi(strings.TrimSpace(getText(buildTO)))
-    if err != nil || to <= 0 {
-        to = 300
-    }
-    buildTimeout = to
+	if buildState == "running" {
+		return
+	}
+	cmdline := strings.TrimSpace(getText(buildCmd))
+	if cmdline == "" {
+		buildSetState("empty")
+		buildAppend("Command khali hai.")
+		return
+	}
+	dir := strings.TrimSpace(getText(buildDir))
+	if dir == "" {
+		dir = "."
+	}
+	to, err := strconv.Atoi(strings.TrimSpace(getText(buildTO)))
+	if err != nil || to <= 0 {
+		to = 300
+	}
+	buildTimeout = to
 	buildStartedCmd = cmdline
 	buildStartedDir = dir
-    buildLog = nil
+	buildLog = nil
 	buildErrs = nil
 	setText(buildErrChip, "")
-    setText(buildOut, "")
+	setText(buildOut, "")
 
 	c := exec.Command("cmd", "/c", cmdline)
-    c.Dir = dir
-    c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewGroup | createNoWindow}
-    outPipe, err := c.StdoutPipe()
-    if err != nil {
-        buildAppend("[err] stdout pipe: " + err.Error())
-        buildSetState("fail")
-        return
-    }
-    errPipe, err := c.StderrPipe()
-    if err != nil {
-        buildAppend("[err] stderr pipe: " + err.Error())
-        buildSetState("fail")
-        return
-    }
-    if err := c.Start(); err != nil {
-        buildAppend("[err] start: " + err.Error())
-        buildSetState("fail")
-        return
-    }
-    buildProc = c
-    buildLines = make(chan string, 512)
-    buildDone = make(chan int, 1)
-    buildStartAt = time.Now()
-    buildSetState("running")
+	c.Dir = dir
+	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewGroup | createNoWindow}
+	outPipe, err := c.StdoutPipe()
+	if err != nil {
+		buildAppend("[err] stdout pipe: " + err.Error())
+		buildSetState("fail")
+		return
+	}
+	errPipe, err := c.StderrPipe()
+	if err != nil {
+		buildAppend("[err] stderr pipe: " + err.Error())
+		buildSetState("fail")
+		return
+	}
+	if err := c.Start(); err != nil {
+		buildAppend("[err] start: " + err.Error())
+		buildSetState("fail")
+		return
+	}
+	buildProc = c
+	buildLines = make(chan string, 512)
+	buildDone = make(chan int, 1)
+	buildStartAt = time.Now()
+	buildSetState("running")
 	buttonKind[primaryBtn] = "danger"
 	setText(primaryBtn, "STOP")
 	procInvalidateRect.Call(primaryBtn, 0, 1)
 	_ = 0
-    procEnableWindow.Call(buildCancel, 1)
-    buildAppend("[run] " + cmdline + "   (dir " + dir + ", timeout " + strconv.Itoa(to) + "s)")
+	procEnableWindow.Call(buildCancel, 1)
+	buildAppend("[run] " + cmdline + "   (dir " + dir + ", timeout " + strconv.Itoa(to) + "s)")
 
-    go func() {
-        sc := bufio.NewScanner(outPipe)
-        sc.Buffer(make([]byte, 64*1024), 1024*1024)
-        for sc.Scan() {
-            buildLines <- "[out] " + sc.Text()
-        }
-    }()
-    go func() {
-        sc := bufio.NewScanner(errPipe)
-        sc.Buffer(make([]byte, 64*1024), 1024*1024)
-        for sc.Scan() {
-            buildLines <- "[err] " + sc.Text()
-        }
-    }()
-    go func() {
-        code := 0
-        if err := c.Wait(); err != nil {
-            if ee, ok := err.(*exec.ExitError); ok {
-                code = ee.ExitCode()
-            } else {
-                code = -1
-            }
-        }
-        buildDone <- code
-    }()
+	go func() {
+		sc := bufio.NewScanner(outPipe)
+		sc.Buffer(make([]byte, 64*1024), 1024*1024)
+		for sc.Scan() {
+			buildLines <- "[out] " + sc.Text()
+		}
+	}()
+	go func() {
+		sc := bufio.NewScanner(errPipe)
+		sc.Buffer(make([]byte, 64*1024), 1024*1024)
+		for sc.Scan() {
+			buildLines <- "[err] " + sc.Text()
+		}
+	}()
+	go func() {
+		code := 0
+		if err := c.Wait(); err != nil {
+			if ee, ok := err.(*exec.ExitError); ok {
+				code = ee.ExitCode()
+			} else {
+				code = -1
+			}
+		}
+		buildDone <- code
+	}()
 }
 
 func pollBuild() {
-    if buildState != "running" {
-        return
-    }
+	if buildState != "running" {
+		return
+	}
 drain:
-    for {
-        select {
-        case l := <-buildLines:
-            buildAppend(l)
-        default:
-            break drain
-        }
-    }
-    select {
-    case code := <-buildDone:
-        buildFinish(code)
-        return
-    default:
-    }
+	for {
+		select {
+		case l := <-buildLines:
+			buildAppend(l)
+		default:
+			break drain
+		}
+	}
+	select {
+	case code := <-buildDone:
+		buildFinish(code)
+		return
+	default:
+	}
 	if buildTimerLbl != 0 {
 		el := int(time.Since(buildStartAt).Seconds())
 		rem := buildTimeout - el
@@ -332,15 +332,15 @@ drain:
 		}
 		setText(buildTimerLbl, fmt.Sprintf("chal raha %ds - baqi %ds", el, rem))
 	}
-    if buildTimeout > 0 && time.Since(buildStartAt) > time.Duration(buildTimeout)*time.Second {
-        buildKill("timeout")
-    }
+	if buildTimeout > 0 && time.Since(buildStartAt) > time.Duration(buildTimeout)*time.Second {
+		buildKill("timeout")
+	}
 }
 
 func browseBuildDir() {
-    if p := openPEDialog(); p != "" {
-        setText(buildDir, filepath.Dir(p))
-    }
+	if p := openPEDialog(); p != "" {
+		setText(buildDir, filepath.Dir(p))
+	}
 }
 
 func openArtifacts() {
@@ -393,7 +393,6 @@ func buildOpenErrorAt() {
 	}
 	setText(readyLabel, fmt.Sprintf("v1.3  -  khola %s:%d", be.File, be.Line))
 }
-
 
 func saveDialog(title, defExt string) string {
 	buf := make([]uint16, 1024)

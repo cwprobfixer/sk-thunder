@@ -1,4 +1,4 @@
-﻿//go:build windows
+//go:build windows
 
 // SK Thunder by Sajid Khan v1.3 — P1 layout wahi, P2 parsing -parse flag ke peeche (default off, off ho to dummy).
 // Founder: Sajid Ali Khan Baloch · CW ProbFixer · WhatsApp 03000241525
@@ -30,54 +30,54 @@ var (
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 
-	procRegisterClassExW = user32.NewProc("RegisterClassExW")
-	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
-	procDefWindowProcW   = user32.NewProc("DefWindowProcW")
+	procRegisterClassExW  = user32.NewProc("RegisterClassExW")
+	procCreateWindowExW   = user32.NewProc("CreateWindowExW")
+	procDefWindowProcW    = user32.NewProc("DefWindowProcW")
 	procSetWindowLongPtrW = user32.NewProc("SetWindowLongPtrW")
 	procCallWindowProcW   = user32.NewProc("CallWindowProcW")
-	procGetMessageW      = user32.NewProc("GetMessageW")
-	procTranslateMessage = user32.NewProc("TranslateMessage")
-	procDispatchMessageW = user32.NewProc("DispatchMessageW")
-	procPostQuitMessage  = user32.NewProc("PostQuitMessage")
-	procSetWindowTextW   = user32.NewProc("SetWindowTextW")
-	procGetWindowTextW   = user32.NewProc("GetWindowTextW")
-	procGetWindowTextLen = user32.NewProc("GetWindowTextLengthW")
-	procSendMessageW     = user32.NewProc("SendMessageW")
-	procMessageBoxW      = user32.NewProc("MessageBoxW")
-	procSetTimer         = user32.NewProc("SetTimer")
-	procShowWindow       = user32.NewProc("ShowWindow")
-	procUpdateWindow     = user32.NewProc("UpdateWindow")
-	procDestroyWindow    = user32.NewProc("DestroyWindow")
-	procGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
-	procCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
-	procCreateFontW      = gdi32.NewProc("CreateFontW")
-	procSetTextColor     = gdi32.NewProc("SetTextColor")
-	procSetBkColor       = gdi32.NewProc("SetBkColor")
-	procSetBkMode        = gdi32.NewProc("SetBkMode")
-	procFillRect         = user32.NewProc("FillRect")
-	procDrawTextW        = user32.NewProc("DrawTextW")
-	procSetFocus         = user32.NewProc("SetFocus")
-	procGetKeyState      = user32.NewProc("GetKeyState")
-	procGetFocus         = user32.NewProc("GetFocus")
-	procOpenClipboard    = user32.NewProc("OpenClipboard")
-	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
-	procSetClipboardData = user32.NewProc("SetClipboardData")
-	procCloseClipboard   = user32.NewProc("CloseClipboard")
-	procGlobalAlloc      = kernel32.NewProc("GlobalAlloc")
-	procGlobalLock       = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
-	procRtlMoveMemory    = kernel32.NewProc("RtlMoveMemory")
-	procInvalidateRect   = user32.NewProc("InvalidateRect")
-	procEnableWindow     = user32.NewProc("EnableWindow")
-	procFrameRect        = user32.NewProc("FrameRect")
-	procSetWindowPos     = user32.NewProc("SetWindowPos")
-	procBringToTop       = user32.NewProc("BringWindowToTop")
-	procLoadCursorW     = user32.NewProc("LoadCursorW")
-	procGetCursorPos     = user32.NewProc("GetCursorPos")
-	procScreenToClient   = user32.NewProc("ScreenToClient")
-	procGetClientRect    = user32.NewProc("GetClientRect")
-	procGetOpenFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
-	procGetSaveFileNameW = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
+	procGetMessageW       = user32.NewProc("GetMessageW")
+	procTranslateMessage  = user32.NewProc("TranslateMessage")
+	procDispatchMessageW  = user32.NewProc("DispatchMessageW")
+	procPostQuitMessage   = user32.NewProc("PostQuitMessage")
+	procSetWindowTextW    = user32.NewProc("SetWindowTextW")
+	procGetWindowTextW    = user32.NewProc("GetWindowTextW")
+	procGetWindowTextLen  = user32.NewProc("GetWindowTextLengthW")
+	procSendMessageW      = user32.NewProc("SendMessageW")
+	procMessageBoxW       = user32.NewProc("MessageBoxW")
+	procSetTimer          = user32.NewProc("SetTimer")
+	procShowWindow        = user32.NewProc("ShowWindow")
+	procUpdateWindow      = user32.NewProc("UpdateWindow")
+	procDestroyWindow     = user32.NewProc("DestroyWindow")
+	procGetModuleHandleW  = kernel32.NewProc("GetModuleHandleW")
+	procCreateSolidBrush  = gdi32.NewProc("CreateSolidBrush")
+	procCreateFontW       = gdi32.NewProc("CreateFontW")
+	procSetTextColor      = gdi32.NewProc("SetTextColor")
+	procSetBkColor        = gdi32.NewProc("SetBkColor")
+	procSetBkMode         = gdi32.NewProc("SetBkMode")
+	procFillRect          = user32.NewProc("FillRect")
+	procDrawTextW         = user32.NewProc("DrawTextW")
+	procSetFocus          = user32.NewProc("SetFocus")
+	procGetKeyState       = user32.NewProc("GetKeyState")
+	procGetFocus          = user32.NewProc("GetFocus")
+	procOpenClipboard     = user32.NewProc("OpenClipboard")
+	procEmptyClipboard    = user32.NewProc("EmptyClipboard")
+	procSetClipboardData  = user32.NewProc("SetClipboardData")
+	procCloseClipboard    = user32.NewProc("CloseClipboard")
+	procGlobalAlloc       = kernel32.NewProc("GlobalAlloc")
+	procGlobalLock        = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock      = kernel32.NewProc("GlobalUnlock")
+	procRtlMoveMemory     = kernel32.NewProc("RtlMoveMemory")
+	procInvalidateRect    = user32.NewProc("InvalidateRect")
+	procEnableWindow      = user32.NewProc("EnableWindow")
+	procFrameRect         = user32.NewProc("FrameRect")
+	procSetWindowPos      = user32.NewProc("SetWindowPos")
+	procBringToTop        = user32.NewProc("BringWindowToTop")
+	procLoadCursorW       = user32.NewProc("LoadCursorW")
+	procGetCursorPos      = user32.NewProc("GetCursorPos")
+	procScreenToClient    = user32.NewProc("ScreenToClient")
+	procGetClientRect     = user32.NewProc("GetClientRect")
+	procGetOpenFileNameW  = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
+	procGetSaveFileNameW  = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW")
 )
 
 const (
@@ -260,7 +260,6 @@ func setCharBack(hw uintptr, from, to int, col uintptr) {
 	procSendMessageW.Call(hw, 0x0444, 1, uintptr(unsafe.Pointer(&cf)))
 }
 
-
 func setCharColor(hw uintptr, from, to int, col uintptr) {
 	if hw == 0 || to <= from {
 		return
@@ -407,67 +406,67 @@ const (
 )
 
 var (
-	app           *thunder.App
-	mainWin       uintptr
-	guideWin      uintptr
-	guidePanel    uintptr
-	guideTitle    uintptr
-	guideBox      uintptr
-	guideOpen     bool
-	stepsBox      uintptr
-	titleLabel    uintptr
-	subtitleLabel uintptr
-	primaryBtn    uintptr
-	statusLabel   uintptr
-	readyLabel    uintptr
-	edPalette     uintptr
-	edFilter      uintptr
-	edAOB         uintptr
-	disasmTitle   uintptr
-	disasmBox     uintptr
-	otherTitle    uintptr
-	otherBox      uintptr
-	modules       = []string{"Inspector", "Disasm", "Strings", "Build Runner", "Test Deck", "Report", "Vault", "Handoff", "Packs"}
-	currentPane   = "Inspector"
-	loaded        bool
-	selectedStr   int
-	tickCount     int
-	emptyGroup    []uintptr
-	dummyGroup    []uintptr
-	disasmGroup   []uintptr
-	otherGroup    []uintptr
-	stringsGroup   []uintptr
-	stringRows2    []uintptr
-	edFilterS      uintptr
+	app              *thunder.App
+	mainWin          uintptr
+	guideWin         uintptr
+	guidePanel       uintptr
+	guideTitle       uintptr
+	guideBox         uintptr
+	guideOpen        bool
+	stepsBox         uintptr
+	titleLabel       uintptr
+	subtitleLabel    uintptr
+	primaryBtn       uintptr
+	statusLabel      uintptr
+	readyLabel       uintptr
+	edPalette        uintptr
+	edFilter         uintptr
+	edAOB            uintptr
+	disasmTitle      uintptr
+	disasmBox        uintptr
+	otherTitle       uintptr
+	otherBox         uintptr
+	modules          = []string{"Inspector", "Disasm", "Strings", "Build Runner", "Test Deck", "Report", "Vault", "Handoff", "Packs"}
+	currentPane      = "Inspector"
+	loaded           bool
+	selectedStr      int
+	tickCount        int
+	emptyGroup       []uintptr
+	dummyGroup       []uintptr
+	disasmGroup      []uintptr
+	otherGroup       []uintptr
+	stringsGroup     []uintptr
+	stringRows2      []uintptr
+	edFilterS        uintptr
 	stringsCountLbl  uintptr
 	stringsFooterLbl uintptr
 	inspStrCountLbl  uintptr
 	inspStrFootLbl   uintptr
-	navButtons    []uintptr
-	parseMode     bool
-	flagFile      string
-	flagPane      string
-	flagHelp      bool
-	flagDecode    bool
-	parsed        *thunder.PEInfo
-	parsedStrings []thunder.FoundString
-	sectionRows   []uintptr
-	stringRows    []uintptr
-	riskRows      []uintptr
-	compIconLbl  uintptr
-	compNameLbl  uintptr
-	compVerLbl   uintptr
-	compConfLbl  uintptr
-	riskTotalLbl  uintptr
-	riskLabelLbl  uintptr
-	riskPanelLbl  uintptr
-	riskFooterLbl uintptr
-	fileTitleLbl  uintptr
-	filePathLbl   uintptr
-	importsLbl    uintptr
-	parseCancel   context.CancelFunc
-	parseDone     <-chan thunder.InspectResult
-	parseProg     <-chan int
+	navButtons       []uintptr
+	parseMode        bool
+	flagFile         string
+	flagPane         string
+	flagHelp         bool
+	flagDecode       bool
+	parsed           *thunder.PEInfo
+	parsedStrings    []thunder.FoundString
+	sectionRows      []uintptr
+	stringRows       []uintptr
+	riskRows         []uintptr
+	compIconLbl      uintptr
+	compNameLbl      uintptr
+	compVerLbl       uintptr
+	compConfLbl      uintptr
+	riskTotalLbl     uintptr
+	riskLabelLbl     uintptr
+	riskPanelLbl     uintptr
+	riskFooterLbl    uintptr
+	fileTitleLbl     uintptr
+	filePathLbl      uintptr
+	importsLbl       uintptr
+	parseCancel      context.CancelFunc
+	parseDone        <-chan thunder.InspectResult
+	parseProg        <-chan int
 )
 
 func primaryText(pane string) string {
@@ -508,6 +507,8 @@ func subtitleText(pane string) string {
 		return "Project build - Local only - No cloud"
 	case "Inspector":
 		return "PE Inspector  •  Static analysis  •  No execution"
+	case "Test Deck":
+		return "Test Deck  •  go test -json  •  local only"
 	case "Disasm":
 		if parseMode && parsed != nil {
 			return "Loaded: " + filepath.Base(parsed.Path)
@@ -520,6 +521,8 @@ func subtitleText(pane string) string {
 		return "Strings  •  Dummy rows  •  Copy / Send to AOB"
 	case "Settings":
 		return "Settings  •  Feature flags  •  Local only"
+	case "Report":
+		return "Report  •  Markdown + JSON  •  local only"
 	default:
 		return pane + "  •  Dummy data  •  P1 UI shell"
 	}
@@ -553,7 +556,15 @@ func setPane(pane string) {
 	showGroup(stringsGroup, pane == "Strings" && loaded)
 	showGroup(disasmGroup, pane == "Disasm")
 	showGroup(buildGroup, pane == "Build Runner")
-	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner")
+	showGroup(otherGroup, !isInspector && pane != "Disasm" && pane != "Build Runner" && pane != "Test Deck" && pane != "Report")
+	showGroup(testGroup, pane == "Test Deck")
+	showGroup(reportGroup, pane == "Report")
+	if pane == "Report" && reportTargetBox != 0 && parsed != nil {
+		setText(reportTargetBox, parsed.Path)
+	}
+	if pane == "Test Deck" && testDirBox != 0 {
+		setText(testDirBox, app.WS.ProjectDir)
+	}
 	showGroup(buildGroup, pane == "Build Runner")
 	if !isInspector && pane != "Disasm" && pane != "Build Runner" {
 		setText(otherTitle, pane)
@@ -642,6 +653,10 @@ func onCommand(id int) {
 	case id == idPrimaryBtn:
 		switch currentPane {
 		case "Inspector":
+		case "Test Deck":
+			startTests()
+		case "Report":
+			exportReport()
 			if parseMode {
 				if parseDone != nil && parseCancel != nil {
 					parseCancel()
@@ -709,9 +724,21 @@ func onCommand(id int) {
 	case id == 647:
 		buildOpenErrorAt()
 	case id == 648:
+		buildShowHistory()
 	case id == 650:
 		mapJump()
-		buildShowHistory()
+	case id == 652:
+		startTests()
+	case id == 653:
+		cancelTests()
+	case id == 655:
+		exportReport()
+	case id == 656:
+		openReportsFolder()
+	case id >= idTestBase && id < idTestBase+testRowCount:
+		if id-idTestBase < len(testResults) {
+			setText(testOutBox, testResults[id-idTestBase].Output)
+		}
 	case id == 641:
 		projectNew()
 	case id == 642:
@@ -1137,12 +1164,12 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			return 0
 		}
 		if int(wParam&0xffff) == idFilter && (wParam>>16)&0xffff == 0x300 {
-		if int(wParam&0xffff) == 651 && (wParam>>16)&0xffff == 0x300 {
-			if parseMode && parsed != nil {
-				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilterS)))
+			if int(wParam&0xffff) == 651 && (wParam>>16)&0xffff == 0x300 {
+				if parseMode && parsed != nil {
+					applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilterS)))
+				}
+				return 0
 			}
-			return 0
-		}
 			if parseMode && parsed != nil {
 				applyStringRows(thunder.FilterStrings(parsed.Strings, getText(edFilter)))
 			}
@@ -1167,6 +1194,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		tickCount++
 		pollParse()
 		pollBuild()
+		pollTest()
 		if statusLabel != 0 && app != nil {
 			setText(statusLabel, app.StatusLine())
 		}
@@ -1438,10 +1466,10 @@ func main() {
 		// Strings table.
 		panelLabel(mainWin, "", 262, 626, 818, 252, fontMain),
 		panelLabel(mainWin, "Strings", 282, 636, 100, 26, fontMain),
-func() uintptr {
-		inspStrCountLbl = mutedLabel(mainWin, "1,284 found", 370, 640, 100, 22)
-		return inspStrCountLbl
-	}(),
+		func() uintptr {
+			inspStrCountLbl = mutedLabel(mainWin, "1,284 found", 370, 640, 100, 22)
+			return inspStrCountLbl
+		}(),
 	)
 	edFilter = edit(mainWin, "", 800, 634, 240, 28, idFilter)
 	dummyGroup = append(dummyGroup, edFilter,
@@ -1459,10 +1487,10 @@ func() uintptr {
 		dummyGroup = append(dummyGroup, hw)
 	}
 	dummyGroup = append(dummyGroup,
-func() uintptr {
-		inspStrFootLbl = mutedLabel(mainWin, "Showing 6 of 1,284", 282, 842, 180, 22)
-		return inspStrFootLbl
-	}(),
+		func() uintptr {
+			inspStrFootLbl = mutedLabel(mainWin, "Showing 6 of 1,284", 282, 842, 180, 22)
+			return inspStrFootLbl
+		}(),
 		button(mainWin, "Copy", 760, 838, 90, 30, idCopyString, "secondary"),
 		button(mainWin, "Send to AOB", 862, 838, 130, 30, idSendAOB, "secondary"),
 		label(mainWin, "View all strings  ›", 1000, 842, 70, 22, fontSmall, colAccent, brushPanel),
@@ -1508,23 +1536,23 @@ func() uintptr {
 		panelLabel(mainWin, "", 1092, 438, 478, 190, fontMain),
 		panelLabel(mainWin, "Compiler Signature", 1112, 450, 240, 26, fontMain),
 		label(mainWin, "Detected  ✓", 1430, 450, 120, 24, fontSmall, colAccent, brushPanel),
-func() uintptr {
-		compIconLbl = label(mainWin, "?", 1112, 492, 52, 44, fontTitle, colAccent, brushPanel)
-		return compIconLbl
-	}(),
-func() uintptr {
-		compNameLbl = panelLabel(mainWin, "Maloom nahi", 1180, 490, 220, 28, fontMain)
-		return compNameLbl
-	}(),
-func() uintptr {
-		compVerLbl = mutedLabel(mainWin, "", 1180, 520, 180, 22)
-		return compVerLbl
-	}(),
+		func() uintptr {
+			compIconLbl = label(mainWin, "?", 1112, 492, 52, 44, fontTitle, colAccent, brushPanel)
+			return compIconLbl
+		}(),
+		func() uintptr {
+			compNameLbl = panelLabel(mainWin, "Maloom nahi", 1180, 490, 220, 28, fontMain)
+			return compNameLbl
+		}(),
+		func() uintptr {
+			compVerLbl = mutedLabel(mainWin, "", 1180, 520, 180, 22)
+			return compVerLbl
+		}(),
 		mutedLabel(mainWin, "Confidence", 1440, 490, 110, 20),
-func() uintptr {
-		compConfLbl = panelLabel(mainWin, "—", 1460, 512, 80, 30, fontTitle)
-		return compConfLbl
-	}(),
+		func() uintptr {
+			compConfLbl = panelLabel(mainWin, "—", 1460, 512, 80, 30, fontTitle)
+			return compConfLbl
+		}(),
 		mutedLabel(mainWin, "Runtime", 1112, 562, 100, 20), panelLabel(mainWin, "runtime.main", 1112, 584, 140, 22, fontMain),
 		mutedLabel(mainWin, "OS", 1280, 562, 80, 20), panelLabel(mainWin, "windows/amd64", 1280, 584, 150, 22, fontMain),
 		mutedLabel(mainWin, "Build ID", 1450, 562, 100, 20), panelLabel(mainWin, "-buildid=...p7Xk9q2", 1430, 584, 130, 22, fontSmall),
@@ -1543,6 +1571,8 @@ func() uintptr {
 	otherTitle = panelLabel(mainWin, "Build Runner", 282, 140, 400, 28, fontMain)
 	otherBox = control(mainWin, "EDIT", dummyPaneText("Build Runner"), wsBorder|esMultiline|esReadOnly|wsVScroll, 282, 190, 778, 460, 0, fontMono)
 	otherGroup = []uintptr{panelLabel(mainWin, "", 262, 126, 818, 560, fontMain), otherTitle, otherBox}
+	buildTestPane(mainWin)
+	buildReportPane(mainWin)
 	stringsGroup = append(stringsGroup,
 		panelLabel(mainWin, "", 262, 126, 818, 720, fontMain),
 		panelLabel(mainWin, "Strings", 282, 140, 100, 26, fontMain),
@@ -1668,4 +1698,3 @@ func() uintptr {
 		procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
 	}
 }
-

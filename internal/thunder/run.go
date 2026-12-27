@@ -441,9 +441,9 @@ func (a *App) ScanPacks() ([]Pack, string) {
 	fmt.Fprintf(&b, "%d pack mile:\n", len(packs))
 	for _, p := range packs {
 		if p.OK {
-			fmt.Fprintf(&b, "  ✔ %s v%s — commands %v, panels %v\n    %s\n", p.Name, p.Version, p.Commands, p.Panels, p.Description)
+			fmt.Fprintf(&b, "  ✓ %s v%s — commands %v, panels %v\n    %s\n", p.Name, p.Version, p.Commands, p.Panels, p.Description)
 		} else {
-			fmt.Fprintf(&b, "  ✘ %s — %s (feature chhupa diya, app chal raha hai)\n", p.Name, p.Problem)
+			fmt.Fprintf(&b, "  ✗ %s — %s (feature chhupa diya, app chal raha hai)\n", p.Name, p.Problem)
 		}
 	}
 	b.WriteString("Pack contract: packs/<naam>/pack.json, apiVersion 1, commands + panels. Declarative pack hai, koi DLL load/inject nahi hota.")
@@ -473,7 +473,7 @@ func Advisor() string {
 	for _, t := range tools {
 		path, err := exec.LookPath(t.cmd)
 		if err != nil {
-			fmt.Fprintf(&b, "  ✘ %s nahi mila — zaroorat ho to official site se lagao\n", t.name)
+			fmt.Fprintf(&b, "  ✗ %s nahi mila — zaroorat ho to official site se lagao\n", t.name)
 			continue
 		}
 		ver := ""
@@ -481,10 +481,10 @@ func Advisor() string {
 		if err == nil && len(out) > 0 {
 			ver = strings.Split(strings.TrimSpace(string(out)), "\n")[0]
 		}
-		fmt.Fprintf(&b, "  ✔ %s: %s %s\n", t.name, path, ver)
+		fmt.Fprintf(&b, "  ✓ %s: %s %s\n", t.name, path, ver)
 	}
 	fmt.Fprintf(&b, "OS: %s/%s, CPU cores: %d\n", runtime.GOOS, runtime.GOARCH, runtime.NumCPU())
-	b.WriteString("Upgrade mashwara: jo tool ✘ hai sirf wahi lagao, baaki chalne do. custom updater kabhi nahi chhoota.")
+	b.WriteString("Upgrade mashwara: jo tool ✗ hai sirf wahi lagao, baaki chalne do. custom updater kabhi nahi chhoota.")
 	return b.String()
 }
 
